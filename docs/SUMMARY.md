@@ -32,3 +32,4 @@
 * [marketplace.json](reference/marketplace-json.md)
 * [Template & source spec](reference/template-spec.md)
 * [Target agents](reference/target-agents.md)
+* [Brand & design](reference/brand.md)

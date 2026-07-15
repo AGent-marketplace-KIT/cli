@@ -8,6 +8,7 @@
  * `isColorSupported`, so scripts and CI stay clean.
  */
 import pc from "picocolors";
+import { LOGO_ART } from "./logo-art.js";
 
 type RGB = readonly [number, number, number];
 
@@ -116,32 +117,31 @@ export function banner(label: string): string {
   return `${indigo(pc.bold("›"))} ${gradient(pc.bold(label))} ${pink(pc.bold("_"))}`;
 }
 
+const TAGLINE =
+  "One canonical catalog → every AI coding agent → any Git forge.";
+
 /**
- * Compact isometric "monolith" logo for `--help`. Renders the cube from the
- * charte (top lid + two shaded faces) with the CLI chevron `>` and cursor `_`,
- * beside the gradient wordmark and tagline. Falls back to a plain wordmark.
+ * The isometric "monolith" logo for `--help`: a truecolor half-block rendering
+ * of the brand's neon cube (glowing edges, the `>` chevron and `_` cursor on its
+ * faces), generated from `agkit.svg` into {@link LOGO_ART} by
+ * `scripts/render-logo.py`. The wordmark, subtitle, and tagline sit to its right,
+ * vertically centered. Falls back to a plain wordmark when color is unsupported.
  */
 export function logo(): string {
   if (!enabled) {
-    return "agkit — AGent marketplace KIT\nOne canonical catalog → every AI coding agent → any Git forge.\n";
+    return `agkit — AGent marketplace KIT\n${TAGLINE}\n`;
   }
-  const top = indigo("◢◣");
-  const g1 = gradient("▛▀▜");
-  const g2 = gradient("▙▄▟");
-  const word = gradient(pc.bold("agkit"));
-  const chevron = pink(pc.bold("›_"));
-  const tag = pc.bold("AGent marketplace KIT");
-  const sub = muted(
-    "One canonical catalog → every AI coding agent → any Git forge.",
-  );
-  return [
-    `   ${top}`,
-    `  ${g1}    ${word}  ${chevron}`,
-    `  ${g2}    ${muted(tag)}`,
-    "",
-    `  ${sub}`,
-    "",
-  ].join("\n");
+  // Text placed to the right of the cube (each art line is LOGO_WIDTH wide, so
+  // the aside always clears the cube), roughly centered against the 16 rows.
+  const aside: Record<number, string> = {
+    6: `${gradient(pc.bold("agkit"))}  ${pink(pc.bold("›_"))}`,
+    7: muted(pc.bold("AGent marketplace KIT")),
+    9: muted(TAGLINE),
+  };
+  const body = LOGO_ART.map((art, i) =>
+    aside[i] ? `${art}   ${aside[i]}` : art,
+  ).join("\n");
+  return `\n${body}\n`;
 }
 
 /** Semantic status colors — conventional green/red, kept for scanability. */

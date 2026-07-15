@@ -6,11 +6,18 @@ description: >-
 
 # Introduction
 
+<figure><img src=".gitbook/assets/agkit.svg" alt="agkit — the isometric monolith logo" width="150"><figcaption></figcaption></figure>
+
 **agkit** — *AGent marketplace KIT* — is a command-line tool that scaffolds and
 maintains **plugin marketplaces** for AI coding agents. You keep **one canonical
 catalog**, agkit derives everything else from it, and you distribute the whole
 thing with a plain `git push` to **any** forge — GitHub, GitLab, Bitbucket,
 Gitea, or a self-hosted server.
+
+[![npm version](https://img.shields.io/npm/v/agkit?color=6366f1&logo=npm&logoColor=white&label=agkit)](https://www.npmjs.com/package/agkit)
+[![npm downloads](https://img.shields.io/npm/dm/agkit?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agkit)
+[![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](https://github.com/Fairen/agkit/blob/main/LICENSE)
 
 Think of it as **`ng` for Angular, but for agent plugin marketplaces**: `init`
 gives you a push-ready repository, and `add` / `build` / `sync` / `bump` /
@@ -65,6 +72,7 @@ agkit init · add · bump · sync
 | Understand the catalog, plugins, and agent tiers | [Core concepts](getting-started/concepts.md) |
 | Follow a task end-to-end | [Guides](guides/create-a-marketplace.md) |
 | Look up a command's flags | [Command reference](commands/README.md) |
+| See the palette, logo, and terminal theme | [Brand & design](reference/brand.md) |
 
 Every guide is a runnable, copy-paste walkthrough. Start with
 **[Create a marketplace](guides/create-a-marketplace.md)** and follow the guides
