@@ -6,10 +6,10 @@
   "author": "fair3n <fairen.dev@gmail.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Fairen/agkit.git"
+    "url": "git+https://github.com/AGent-marketplace-KIT/cli.git"
   },
-  "homepage": "https://github.com/Fairen/agkit#readme",
-  "bugs": "https://github.com/Fairen/agkit/issues",
+  "homepage": "https://github.com/AGent-marketplace-KIT/cli#readme",
+  "bugs": "https://github.com/AGent-marketplace-KIT/cli/issues",
   "type": "module",
   "bin": {
     "agkit": "./dist/index.js"

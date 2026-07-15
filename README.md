@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Fairen/agkit/main/agkit.svg" alt="agkit — the isometric monolith logo" width="128" height="128" />
+<img src="https://raw.githubusercontent.com/AGent-marketplace-KIT/cli/main/agkit.svg" alt="agkit — the isometric monolith logo" width="128" height="128" />
 
 # **AG**ent marketplace **KIT**
 
@@ -11,7 +11,7 @@ distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a 
 
 [![npm version](https://img.shields.io/npm/v/agkit?color=6366f1&logo=npm&logoColor=white&label=agkit)](https://www.npmjs.com/package/agkit)
 [![npm downloads](https://img.shields.io/npm/dm/agkit?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agkit)
-[![CI](https://github.com/Fairen/agkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Fairen/agkit/actions/workflows/ci.yml)
+[![CI](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agkit-docs)

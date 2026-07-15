@@ -81,7 +81,7 @@ The identity is not just for docs — the terminal renders it live:
   dumb terminal, every element degrades to clean plain text, so scripts and CI
   stay readable.
 
-Everything above is codified once in [`src/lib/theme.ts`](https://github.com/Fairen/agkit/blob/main/src/lib/theme.ts),
+Everything above is codified once in [`src/lib/theme.ts`](https://github.com/AGent-marketplace-KIT/cli/blob/main/src/lib/theme.ts),
 and the terminal logo is generated from the SVG by
-[`scripts/render-logo.py`](https://github.com/Fairen/agkit/blob/main/scripts/render-logo.py) —
+[`scripts/render-logo.py`](https://github.com/AGent-marketplace-KIT/cli/blob/main/scripts/render-logo.py) —
 so the terminal, the docs, and the brand never drift apart.

@@ -17,7 +17,7 @@ Gitea, or a self-hosted server.
 [![npm version](https://img.shields.io/npm/v/agkit?color=6366f1&logo=npm&logoColor=white&label=agkit)](https://www.npmjs.com/package/agkit)
 [![npm downloads](https://img.shields.io/npm/dm/agkit?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agkit)
 [![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](https://github.com/Fairen/agkit/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](https://github.com/AGent-marketplace-KIT/cli/blob/main/LICENSE)
 
 Think of it as **`ng` for Angular, but for agent plugin marketplaces**: `init`
 gives you a push-ready repository, and `add` / `build` / `sync` / `bump` /
