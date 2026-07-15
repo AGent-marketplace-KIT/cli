@@ -14,13 +14,22 @@ distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a 
 [![CI](https://github.com/Fairen/agkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Fairen/agkit/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agkit-docs)
 
 *`init` · `add` · `build` · `sync` · `bump` · `validate` · `list`*
+
+📖 **Documentation:** [agent-marketplace-kit.gitbook.io/agkit-docs](https://agent-marketplace-kit.gitbook.io/agkit-docs)
 
 </div>
 
 > [!NOTE]
 > Unofficial community tool, not affiliated with Anthropic, GitHub, OpenAI, or Cursor.
+
+<!-- -->
+
+> [!TIP]
+> 📚 **Full documentation lives at [agent-marketplace-kit.gitbook.io/agkit-docs](https://agent-marketplace-kit.gitbook.io/agkit-docs).**
+> Guides, command reference, and end-to-end walkthroughs are maintained there.
 
 Think **`ng` for Angular, but for agent plugin marketplaces**: `init` gives you a push‑ready repository, and `add` / `build` / `sync` / `bump` / `validate` cover the whole life of the project afterwards.
 
