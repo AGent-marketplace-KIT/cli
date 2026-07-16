@@ -32,7 +32,7 @@ agkit init [dir] [options]
 | `-y, --yes` | Non-interactive: accept defaults for anything not passed. |
 
 Known agent ids for `--agents`: `claude-code`, `copilot`, `codex`, `cursor`,
-`gemini`, `opencode`, `kiro`. Unknown ids are ignored with a warning.
+`gemini`, `opencode`, `windsurf`, `kiro`. Unknown ids are ignored with a warning.
 
 ## What it scaffolds (marketplace mode)
 

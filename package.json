@@ -1,14 +1,14 @@
 {
   "name": "agkit",
   "version": "0.9.2",
-  "description": "Scaffold and manage plugin marketplaces for Claude Code and GitHub Copilot, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, sync, validate, bump.",
+  "description": "Scaffold and manage plugin marketplaces for AI coding agents — Claude Code, GitHub Copilot, OpenAI Codex and Cursor — from one canonical catalog, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, build per-agent registries, sync, validate, bump.",
   "license": "MIT",
   "author": "fair3n <fairen.dev@gmail.com>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AGent-marketplace-KIT/cli.git"
   },
-  "homepage": "https://github.com/AGent-marketplace-KIT/cli#readme",
+  "homepage": "https://agent-marketplace-kit.github.io/",
   "bugs": "https://github.com/AGent-marketplace-KIT/cli/issues",
   "type": "module",
   "bin": {
@@ -37,10 +37,16 @@
   "keywords": [
     "claude",
     "claude-code",
+    "claude-code-plugins",
     "github-copilot",
     "copilot",
+    "codex",
+    "openai-codex",
+    "cursor",
     "plugin",
     "marketplace",
+    "plugin-marketplace",
+    "ai-coding-agents",
     "scaffold",
     "cli",
     "generator",

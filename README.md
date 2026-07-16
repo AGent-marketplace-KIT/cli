@@ -14,10 +14,12 @@ distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a 
 [![CI](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/website-agkit-6366f1?logo=googlechrome&logoColor=white)](https://agent-marketplace-kit.github.io/)
 [![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agkit-docs)
 
 *`init` · `add` · `build` · `sync` · `bump` · `validate` · `list`*
 
+🌐 **Website:** [agent-marketplace-kit.github.io](https://agent-marketplace-kit.github.io/)
 📖 **Documentation:** [agent-marketplace-kit.gitbook.io/agkit-docs](https://agent-marketplace-kit.gitbook.io/agkit-docs)
 
 </div>
@@ -78,13 +80,14 @@ Step 2 has more shapes — reference a remote plugin without cloning it, vendor 
 
 ## 🧩 How agents consume your marketplace
 
-agkit always writes **one canonical catalog** — `.claude-plugin/marketplace.json` — plus your plugins under `plugins/<name>/`. That catalog is the single source of truth. How each agent reads it falls into two groups:
+agkit always writes **one canonical catalog** — `.claude-plugin/marketplace.json` — plus your plugins under `plugins/<name>/`. That catalog is the single source of truth. How each agent reads it falls into three groups:
 
 ```mermaid
 flowchart TD
     DEV["agkit init · add · bump · sync"] --> CAT[".claude-plugin/marketplace.json<br/>+ plugins/&lt;name&gt;<br/><b>— canonical catalog —</b>"]
     CAT -->|read as-is, no build| NATIVE["🟢 Native<br/>Claude Code · GitHub Copilot"]
     CAT -->|agkit build| GEN["⚙️ Generated registries<br/>OpenAI Codex · Cursor"]
+    CAT -.->|no generation yet| PLANNED["🚧 Not supported yet<br/>Gemini · OpenCode · Windsurf · Kiro"]
     NATIVE --> PUSH["git push → any forge"]
     GEN --> PUSH
     PUSH --> INSTALL["🎉 consumers install your plugins"]
@@ -92,6 +95,7 @@ flowchart TD
 
 - 🟢 **Native (no build step)** — **Claude Code** and **GitHub Copilot** read `.claude-plugin/marketplace.json` directly. Push the repo and it installs.
 - ⚙️ **Generated registry (`agkit build`)** — **Codex** and **Cursor** install from their own committed registry, which `agkit build` derives from the same canonical catalog. You run `agkit build` once to enable a target; after that `add` / `bump` / `sync` keep it fresh automatically.
+- 🚧 **Not supported yet** — **Gemini**, **OpenCode**, **Windsurf** and **Kiro** can be passed to `--agents`, but agkit only records the intent and writes install notes for them. **No artifacts are generated, so consumers cannot install from these agents.** See [Not supported yet](#-not-supported-yet).
 
 > [!TIP]
 > You can target several agents from a single repository — the plugin content under `plugins/` is shared across all of them.
@@ -108,6 +112,7 @@ Choose targets at init with `--agents`. Every flow ends with a normal `git push`
 | **GitHub Copilot** | 🟢 Native | — | `copilot plugin marketplace add …` |
 | **OpenAI Codex** | ⚙️ Generated | ✅ | `codex plugin marketplace add …` |
 | **Cursor** | ⚙️ Generated | ✅ | add in Cursor, then install by name |
+| **Gemini · OpenCode · Windsurf · Kiro** | 🚧 Not supported yet | — | **not installable** — see [below](#-not-supported-yet) |
 
 <details open>
 <summary><b>🤖 Claude Code</b> — native, nothing to generate</summary>
@@ -242,8 +247,27 @@ git add -A && git commit -m "feat: initial marketplace" && git push -u origin ma
 | :----- | :------------------- |
 | **Claude Code, GitHub Copilot** | Native. The catalog is read as-is — per-agent install docs and the team-settings path are wired at init, nothing to generate. |
 | **Codex, Cursor** | `agkit build` generates the committed registry + per-plugin manifest mirrors from the catalog. `sync`/`add`/`bump` keep it fresh once built. |
+| **Gemini, OpenCode, Windsurf, Kiro** | 🚧 **Not supported yet.** The id is recorded in `metadata.targets` and documented in the README — nothing is generated. |
 
 Every init also writes a root `AGENTS.md`, read natively by most agents for repository context.
+
+---
+
+## 🚧 Not supported yet
+
+`--agents` accepts `gemini`, `opencode`, `windsurf` and `kiro`, but **agkit cannot make a marketplace installable from these agents today**. Passing them does exactly two things:
+
+1. records the id in `metadata.targets` of your `marketplace.json`;
+2. writes an install section in the README, flagged as planned.
+
+No artifacts are generated. `agkit build --target windsurf` will refuse the target with a `Not tier-2 buildable (ignored)` warning, and `init` prints the same caveat when you select one. Treat these ids as **declared intent**, not as working support.
+
+The reason is structural: unlike Codex and Cursor, these agents have **no marketplace or registry concept**. They only read local file trees — `.windsurf/rules/` and `.windsurf/workflows/` for Windsurf, `.opencode/skills/` (plus `.claude/skills/`) for OpenCode. A registry committed to your repository is not something they can fetch, so supporting them means installing files into the *consumer's* project rather than publishing a catalog — a different distribution model, not merely another generator.
+
+> [!NOTE]
+> Gemini CLI is being retired (2026-06-18) in favour of Antigravity CLI (`agy`).
+
+If you need one of these agents today, the workable path is to copy the plugin content into the relevant directory by hand.
 
 ---
 

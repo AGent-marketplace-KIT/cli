@@ -8,7 +8,7 @@ import { PLUGINS_END, PLUGINS_START, renderAgentsPluginList } from "./docs.js";
  *  - Tier 2 (light registry): needs an extra committed registry that points at
  *    the shared `plugins/`. Content reused. → Codex, Cursor.
  *  - Tier 3 (transform): needs per-plugin transformed file trees. → Gemini/
- *    Antigravity, OpenCode, Kiro.
+ *    Antigravity, OpenCode, Windsurf, Kiro.
  *
  * `agkit init` fully wires Tier 1. For Tier 2/3 it records the target in
  * `metadata.targets` and emits docs, but defers artifact GENERATION to a
@@ -108,6 +108,19 @@ const opencode: AgentAdapter = {
   }),
 };
 
+const windsurf: AgentAdapter = {
+  id: "windsurf",
+  label: "Windsurf",
+  tier: 3,
+  install: () => ({
+    lines: [
+      "# clone the repo, then generate the Windsurf tree (.windsurf/)",
+      "# workflows are then invoked in Cascade as /<workflow-name>",
+    ],
+    note: "Needs a transformed tree via `agkit build --target windsurf` (planned). Windsurf has no marketplace: Cascade reads `.windsurf/rules/*.md` and `.windsurf/workflows/*.md`, so skills/commands map to those directories.",
+  }),
+};
+
 const kiro: AgentAdapter = {
   id: "kiro",
   label: "Kiro",
@@ -125,6 +138,7 @@ export const AGENT_ADAPTERS: AgentAdapter[] = [
   cursor,
   gemini,
   opencode,
+  windsurf,
   kiro,
 ];
 

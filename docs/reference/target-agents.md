@@ -14,7 +14,7 @@ need beyond the canonical catalog.
 | :--- | :--- | :--- |
 | **1 · Native** | Reads `.claude-plugin/marketplace.json` as-is. No generated artifacts. | Claude Code, GitHub Copilot |
 | **2 · Generated** | Needs a committed registry pointing at the shared `plugins/`. Built by [`agkit build`](../commands/build.md). | OpenAI Codex, Cursor |
-| **3 · Transform** | Needs per-plugin transformed trees. Recorded as intent; generation is planned, not yet buildable. | Gemini, OpenCode, Kiro |
+| **3 · Transform** | Needs per-plugin transformed trees. Recorded as intent; generation is planned, not yet buildable. | Gemini, OpenCode, Windsurf, Kiro |
 
 `init` fully wires **tier 1**. For **tier 2**, it records the target and you run
 `agkit build` once; afterwards `add` / `bump` / `sync` refresh the registry
@@ -25,7 +25,8 @@ are generated yet.
 
 Use these ids with `--agents` and `--target`:
 
-`claude-code`, `copilot`, `codex`, `cursor`, `gemini`, `opencode`, `kiro`.
+`claude-code`, `copilot`, `codex`, `cursor`, `gemini`, `opencode`, `windsurf`,
+`kiro`.
 
 Default for `init`: `claude-code,copilot`. Buildable by `build`: `codex`,
 `cursor`.
