@@ -8,7 +8,7 @@ This is the whole loop, top to bottom. Each step links to the guide that covers
 it in depth.
 
 ```bash
-npx agmk init my-marketplace   # 1. scaffold a push-ready repository
+npx @agmkit/cli init my-marketplace   # 1. scaffold a push-ready repository
 cd my-marketplace
 agmk add skill tdd-coach       # 2. add a plugin from a built-in template
 agmk validate                  # 3. check the catalog is valid

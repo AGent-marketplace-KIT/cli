@@ -223,7 +223,7 @@ export function renderAgentsMd(
 
 ${description}
 
-This repository is a plugin marketplace managed with [agmk](https://www.npmjs.com/package/agmk).
+This repository is a plugin marketplace managed with [agmk](https://www.npmjs.com/package/@agmkit/cli).
 The catalog lives in \`.claude-plugin/marketplace.json\`; each plugin lives under \`plugins/<name>/\`.
 
 Target agents: ${labels}.

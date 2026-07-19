@@ -9,10 +9,10 @@
 Scaffold and manage **plugin marketplaces for Claude Code · GitHub Copilot · OpenAI Codex · Cursor**,
 distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a self‑hosted forge.
 
-[![npm version](https://img.shields.io/npm/v/agmk?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/agmk)
-[![npm downloads](https://img.shields.io/npm/dm/agmk?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agmk)
+[![npm version](https://img.shields.io/npm/v/@agmkit/cli?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/@agmkit/cli)
+[![npm downloads](https://img.shields.io/npm/dm/@agmkit/cli?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/@agmkit/cli)
 [![CI](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml)
-[![Node.js](https://img.shields.io/node/v/agmk?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/node/v/@agmkit/cli?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/website-agmk-6366f1?logo=googlechrome&logoColor=white)](https://agent-marketplace-kit.github.io/)
 [![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agmk-docs)
@@ -53,8 +53,8 @@ Think **`ng` for Angular, but for agent plugin marketplaces**: `init` gives you 
 Requires **Node.js ≥ 22**. Run it on demand with `npx` (nothing to install), or install the CLI globally:
 
 ```bash
-npx agmk --help          # run without installing
-npm install -g agmk      # or install the `agmk` command globally
+npx @agmkit/cli --help          # run without installing
+npm install -g @agmkit/cli      # or install the `agmk` command globally
 ```
 
 ---
@@ -64,7 +64,7 @@ npm install -g agmk      # or install the `agmk` command globally
 Create and distribute your first marketplace in **four steps**:
 
 ```bash
-npx agmk init my-marketplace   # 1. scaffold a push-ready repository
+npx @agmkit/cli init my-marketplace   # 1. scaffold a push-ready repository
 cd my-marketplace
 agmk add skill tdd-coach       # 2. add a plugin from a built-in template
 agmk validate                  # 3. check the catalog is valid

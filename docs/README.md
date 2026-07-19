@@ -14,9 +14,9 @@ catalog**, agmk derives everything else from it, and you distribute the whole
 thing with a plain `git push` to **any** forge — GitHub, GitLab, Bitbucket,
 Gitea, or a self-hosted server.
 
-[![npm version](https://img.shields.io/npm/v/agmk?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/agmk)
-[![npm downloads](https://img.shields.io/npm/dm/agmk?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agmk)
-[![Node.js](https://img.shields.io/node/v/agmk?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
+[![npm version](https://img.shields.io/npm/v/@agmkit/cli?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/@agmkit/cli)
+[![npm downloads](https://img.shields.io/npm/dm/@agmkit/cli?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/@agmkit/cli)
+[![Node.js](https://img.shields.io/node/v/@agmkit/cli?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](https://github.com/AGent-marketplace-KIT/cli/blob/main/LICENSE)
 
 🌐 **Website:** [agent-marketplace-kit.github.io](https://agent-marketplace-kit.github.io/) ·

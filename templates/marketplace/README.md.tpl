@@ -20,7 +20,7 @@ _No plugins yet. Add one with `agmk add <template> <name>`._
 
 ## Development
 
-This marketplace is managed with [agmk](https://www.npmjs.com/package/agmk):
+This marketplace is managed with [agmk](https://www.npmjs.com/package/@agmkit/cli):
 
 ```bash
 agmk add skill my-skill      # scaffold a new plugin from a template

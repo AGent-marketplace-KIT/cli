@@ -18,19 +18,19 @@ You do not have to install anything: run the latest version on demand with
 `npx`.
 
 ```bash
-npx agmk --help          # run without installing
+npx @agmkit/cli --help          # run without installing
 ```
 
 Or install the `agmk` command globally so it is always on your `PATH`:
 
 ```bash
-npm install -g agmk      # installs the `agmk` command
+npm install -g @agmkit/cli      # installs the `agmk` command
 agmk --help
 ```
 
 {% hint style="info" %}
 The examples throughout these docs write `agmk …`. If you did not install
-globally, prefix each command with `npx` (for example `npx agmk init`).
+globally, prefix each command with `npx` (for example `npx @agmkit/cli init`).
 {% endhint %}
 
 ## Verify
@@ -45,6 +45,6 @@ If both print output, you are ready for the [Quick start](quickstart.md).
 ## Updating
 
 ```bash
-npm install -g agmk@latest   # global install
+npm install -g @agmkit/cli@latest   # global install
 # or nothing to do with npx — it always fetches the latest published version
 ```
