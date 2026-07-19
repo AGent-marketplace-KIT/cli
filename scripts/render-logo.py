@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rasterize agkit.svg and emit the terminal ASCII-art logo module.
+"""Rasterize agmk.svg and emit the terminal ASCII-art logo module.
 
 The CLI header art in `src/lib/logo-art.ts` is generated from the brand logo by
 this script (chafa-style half-block truecolor rendering of the isometric
@@ -35,7 +35,7 @@ def grad(t):
 
 
 # ---- SVG geometry (local coords, cube centered at 0,0) -----------------------
-# agkit.svg: viewBox 0 0 500 500, group translate(250,250).
+# agmk.svg: viewBox 0 0 500 500, group translate(250,250).
 FACE_L = [(0, 0), (-100, -58), (-100, 58), (0, 116)]      # left
 FACE_R = [(0, 0), (100, -58), (100, 58), (0, 116)]        # right
 FACE_T = [(0, 0), (-100, -58), (0, -116), (100, -58)]     # top (lid)
@@ -135,7 +135,7 @@ def emit_ts(lines, width, path):
     esc = [ln.replace("\\", "\\\\").replace("\x1b", "\\x1b").replace('"', '\\"') for ln in lines]
     body = ",\n".join(f'  "{ln}"' for ln in esc)
     ts = (
-        "// AUTO-GENERATED from agkit.svg by scripts/render-logo.py — do not edit by hand.\n"
+        "// AUTO-GENERATED from agmk.svg by scripts/render-logo.py — do not edit by hand.\n"
         "// Regenerate with: python3 scripts/render-logo.py\n"
         "// Truecolor half-block rendering of the brand's isometric monolith.\n\n"
         f"export const LOGO_WIDTH = {width};\n\n"

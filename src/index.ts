@@ -16,7 +16,7 @@ const { version } = JSON.parse(
 const program = new Command();
 
 program
-  .name("agkit")
+  .name("agmk")
   .description(
     "Scaffold and manage plugin marketplaces for Claude Code and GitHub Copilot, distributed via any Git host.",
   )

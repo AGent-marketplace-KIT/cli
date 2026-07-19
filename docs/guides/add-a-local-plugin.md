@@ -9,15 +9,15 @@ description: >-
 A **local plugin** lives inside your marketplace: its files are committed under
 `plugins/<name>/` and its catalog `source` is a relative path like
 `"./plugins/tdd-coach"`. You own it, you version it with
-[`agkit bump`](../commands/bump.md), and it releases together with the repo.
+[`agmk bump`](../commands/bump.md), and it releases together with the repo.
 
-Run these commands from inside your marketplace (any subdirectory works — agkit
+Run these commands from inside your marketplace (any subdirectory works — agmk
 walks up to find the catalog).
 
 ## From a built-in template
 
 ```bash
-agkit add skill tdd-coach
+agmk add skill tdd-coach
 ```
 
 * `skill` is the template — one of `skill`, `command`, `agent`, `hook`, `mcp`
@@ -25,7 +25,7 @@ agkit add skill tdd-coach
 * `tdd-coach` is the plugin name — must be **kebab-case** (lowercase, digits,
   hyphens).
 
-agkit scaffolds the files and registers the entry:
+agmk scaffolds the files and registers the entry:
 
 ```
 plugins/
@@ -52,10 +52,10 @@ plugins/
 Add a description up front to skip the prompt:
 
 ```bash
-agkit add skill tdd-coach -d "Coaches a strict red-green-refactor loop."
+agmk add skill tdd-coach -d "Coaches a strict red-green-refactor loop."
 ```
 
-Run without a name (or without a template) and agkit prompts you interactively.
+Run without a name (or without a template) and agmk prompts you interactively.
 
 ## From a local template directory
 
@@ -63,8 +63,8 @@ Any directory containing `.claude-plugin/plugin.json` (or a `plugin.json.tpl`) i
 a template. Point at it with a relative or absolute path:
 
 ```bash
-agkit add ./shared-templates/hook-guard no-secrets
-agkit add path:/abs/path/to/template my-plugin
+agmk add ./shared-templates/hook-guard no-secrets
+agmk add path:/abs/path/to/template my-plugin
 ```
 
 Files ending in `.tpl` are rendered with `{{pluginName}}`, `{{pluginTitle}}`,
@@ -75,11 +75,11 @@ Executable bits are preserved. See
 ## Seed a local plugin from a remote template (vendoring)
 
 To copy a remote repo's files **into** your marketplace (instead of referencing
-it), add `--vendor`. agkit shallow-clones it, renders any `.tpl` files, and drops
+it), add `--vendor`. agmk shallow-clones it, renders any `.tpl` files, and drops
 the result under `plugins/<name>/` — from then on it is a normal local plugin.
 
 ```bash
-agkit add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
+agmk add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
 ```
 
 The clone's `.git` is never copied. Pin the clone with `#ref` in the spec
@@ -97,20 +97,20 @@ name, version, description, author, keywords, and homepage. After editing the
 manifest, reconcile the catalog and the docs:
 
 ```bash
-agkit sync
+agmk sync
 ```
 
 `sync` copies manifest changes into `marketplace.json` and refreshes the plugin
 tables in `README.md` and `AGENTS.md`. (`add` already ran a sync for you; you run
 it again whenever you hand-edit a manifest.)
 
-## Tier-2 agents: run `agkit build`
+## Tier-2 agents: run `agmk build`
 
 If your marketplace targets **Codex** or **Cursor**, generate their registries
 once so the new plugin is installable there too:
 
 ```bash
-agkit build
+agmk build
 ```
 
 This writes the Codex registry (`.agents/plugins/marketplace.json` + per-plugin
@@ -122,7 +122,7 @@ agents (Claude Code, Copilot) need no build.
 ## Validate and test locally
 
 ```bash
-agkit validate
+agmk validate
 ```
 
 Then try it in a Claude Code session, pointing at your local repo:

@@ -1,15 +1,15 @@
 ---
 description: >-
-  The agkit visual identity — the Monolithe Modulaire logo, the neon palette,
+  The agmk visual identity — the Monolithe Modulaire logo, the neon palette,
   typography, and how the CLI itself renders the brand.
 ---
 
 # Brand & design
 
-agkit carries a formal visual identity, and the CLI wears it: the same palette
+agmk carries a formal visual identity, and the CLI wears it: the same palette
 drives the logo, the docs, and every banner the terminal prints.
 
-<figure><img src="../.gitbook/assets/agkit.svg" alt="agkit — the isometric monolith logo" width="180"><figcaption>The “Monolithe Modulaire” — a kit and a terminal in one mark.</figcaption></figure>
+<figure><img src="../.gitbook/assets/agmk.svg" alt="agmk — the isometric monolith logo" width="180"><figcaption>The “Monolithe Modulaire” — a kit and a terminal in one mark.</figcaption></figure>
 
 ## The mark — “Monolithe Modulaire”
 
@@ -70,10 +70,10 @@ on a light or textured background that kills the neon glow.
 
 The identity is not just for docs — the terminal renders it live:
 
-* **The logo** prints at the top of `agkit --help` as a truecolor half-block
+* **The logo** prints at the top of `agmk --help` as a truecolor half-block
   rendering of the cube (glowing edges, the `>` chevron and `_` cursor), beside
   the gradient wordmark and tagline.
-* **Command banners** (`agkit init`, `agkit add`, …) open with a gradient
+* **Command banners** (`agmk init`, `agmk add`, …) open with a gradient
   wordmark framed by the `›` prompt and pink `_` cursor.
 * **Accents** — plugin names, tags, and identifiers are tinted Electric Indigo;
   success and error stay conventional green/red for scanability.

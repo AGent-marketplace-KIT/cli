@@ -5,9 +5,9 @@ description: The one grammar shared by add, init --plugin, and remote references
 # Template & source spec
 
 A single, forge-agnostic grammar (degit-inspired) describes every "where does
-this come from" argument in agkit — the `[template|spec]` of
-[`agkit add`](../commands/add.md), the template of
-[`agkit init --plugin`](../commands/init.md), and remote references.
+this come from" argument in agmk — the `[template|spec]` of
+[`agmk add`](../commands/add.md), the template of
+[`agmk init --plugin`](../commands/init.md), and remote references.
 
 ## The grammar
 
@@ -28,7 +28,7 @@ gl:owner/repo[/sub/dir][#ref]                  gitlab.com shorthand
 
 The same string means different things depending on the command and `--vendor`:
 
-| Spec | `agkit add` (default) | `agkit add --vendor` | `agkit add`/`init --plugin` local scaffold |
+| Spec | `agmk add` (default) | `agmk add --vendor` | `agmk add`/`init --plugin` local scaffold |
 | :--- | :--- | :--- | :--- |
 | `skill` (built-in) | scaffold locally | — | scaffold locally |
 | `./dir`, `path:dir` | scaffold locally | — | scaffold locally |
@@ -42,7 +42,7 @@ The same string means different things depending on the command and `--vendor`:
 
 ## Reference resolution
 
-`agkit add <spec> <name>` (no `--vendor`) maps a remote spec to a schema object
+`agmk add <spec> <name>` (no `--vendor`) maps a remote spec to a schema object
 `source`:
 
 | Spec | `source` |
@@ -57,7 +57,7 @@ land on the `source` object.
 
 ## Template resolution (scaffold / vendor)
 
-For built-in, local, or `--vendor` remote templates, agkit needs a **template
+For built-in, local, or `--vendor` remote templates, agmk needs a **template
 directory**: any folder containing `.claude-plugin/plugin.json` **or**
 `.claude-plugin/plugin.json.tpl`. Remote templates are shallow-cloned (honoring
 `#ref`), the subdir is selected, and the clone's `.git` is discarded.
@@ -81,24 +81,24 @@ is adopted with its `name` rewritten to match.
 
 ```bash
 # built-in template
-agkit add skill tdd-coach
+agmk add skill tdd-coach
 
 # local template directory
-agkit add ./templates/hook-guard no-secrets
-agkit add path:/abs/templates/kata my-kata
+agmk add ./templates/hook-guard no-secrets
+agmk add path:/abs/templates/kata my-kata
 
 # reference (no clone)
-agkit add acme/deploy deploy
-agkit add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
-agkit add acme/deploy#v2.0.0 deploy
+agmk add acme/deploy deploy
+agmk add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
+agmk add acme/deploy#v2.0.0 deploy
 
 # vendor a remote template (clone + scaffold)
-agkit add gh:my-org/templates/kata-fr gilded-rose --vendor
-agkit add "https://gitlab.company.io/craft/templates//skill-ddd#v2" tactical-ddd --vendor
+agmk add gh:my-org/templates/kata-fr gilded-rose --vendor
+agmk add "https://gitlab.company.io/craft/templates//skill-ddd#v2" tactical-ddd --vendor
 ```
 
 ## See also
 
-* [`agkit add`](../commands/add.md) · [marketplace.json](marketplace-json.md)
+* [`agmk add`](../commands/add.md) · [marketplace.json](marketplace-json.md)
 * Guides: [Add a local plugin](../guides/add-a-local-plugin.md) ·
   [Add a remote plugin](../guides/add-a-remote-plugin.md)

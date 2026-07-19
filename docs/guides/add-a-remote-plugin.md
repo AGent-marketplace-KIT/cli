@@ -12,8 +12,8 @@ cloned, no files are added to your marketplace, and the upstream owner keeps
 control of its version and manifest.
 
 This is the **default** behavior for any remote git spec: if the thing you pass
-to `agkit add` is a git repo (not a built-in template name and not a local path),
-agkit references it. You only clone it if you explicitly ask with `--vendor`
+to `agmk add` is a git repo (not a built-in template name and not a local path),
+agmk references it. You only clone it if you explicitly ask with `--vendor`
 (covered in [Add a local plugin](add-a-local-plugin.md#seed-a-local-plugin-from-a-remote-template-vendoring)).
 
 Run these from inside your marketplace.
@@ -25,11 +25,11 @@ it.
 
 ```bash
 # GitHub — bare owner/repo shorthand:
-agkit add acme/deploy-plugin deploy
+agmk add acme/deploy-plugin deploy
 #   → source: { "source": "github", "repo": "acme/deploy-plugin" }
 
 # Any other forge — a full git URL:
-agkit add https://gitlab.com/team/plugin.git gl-tools
+agmk add https://gitlab.com/team/plugin.git gl-tools
 #   → source: { "source": "url", "url": "https://gitlab.com/team/plugin.git" }
 ```
 
@@ -56,7 +56,7 @@ marketplace, use the `//subdir` separator. The folder must contain
 `.claude-plugin/plugin.json`.
 
 ```bash
-agkit add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
+agmk add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
 #   → source: { "source": "git-subdir",
 #               "url": "https://gitlab.com/team/marketplace.git",
 #               "path": "my-plugin" }
@@ -78,11 +78,11 @@ for reproducibility:
 
 ```bash
 # branch or tag
-agkit add acme/deploy-plugin deploy --ref v2.0.0
-agkit add acme/deploy-plugin#v2.0.0 deploy        # equivalent, inline
+agmk add acme/deploy-plugin deploy --ref v2.0.0
+agmk add acme/deploy-plugin#v2.0.0 deploy        # equivalent, inline
 
 # exact commit (full 40-char SHA)
-agkit add acme/deploy-plugin deploy --sha a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0
+agmk add acme/deploy-plugin deploy --sha a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0
 ```
 
 `--ref` and `--sha` are stored on the `source` object (`ref` / `sha`) and can be
@@ -106,7 +106,7 @@ A reference does not add local files, so there is nothing to `bump` (the upstrea
 owns the version). Just validate and publish:
 
 ```bash
-agkit validate
+agmk validate
 git add -A && git commit -m "feat: reference acme/deploy-plugin"
 git push
 ```
@@ -125,7 +125,7 @@ referenced repo at install time:
 | :--- | :--- | :--- |
 | Files copied in? | ❌ no | ✅ yes, into `plugins/<name>/` |
 | `source` | object (`github`/`url`/`git-subdir`) | relative `"./plugins/<name>"` |
-| Who owns updates | upstream repo | you (`agkit bump`) |
+| Who owns updates | upstream repo | you (`agmk bump`) |
 | Use when | you want to catalog a plugin as-is | you want to fork/seed and evolve it yourself |
 
 ## Next

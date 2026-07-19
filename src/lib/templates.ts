@@ -76,7 +76,7 @@ export interface ResolvedRemoteSource {
 /**
  * True when `spec` names a remote git repo (not a built-in template name and
  * not a local path). These are referenced by default — `resolveRemoteSource` —
- * and only cloned/scaffolded when the caller opts in (e.g. `agkit add --vendor`).
+ * and only cloned/scaffolded when the caller opts in (e.g. `agmk add --vendor`).
  */
 export function isRemoteSpec(spec: string): boolean {
   if ((PLUGIN_TEMPLATES as readonly string[]).includes(spec)) return false;
@@ -223,7 +223,7 @@ export function resolveTemplate(spec: string): ResolvedTemplate {
     );
   }
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-tpl-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-tpl-"));
   const args = ["clone", "--depth", "1"];
   if (git.ref) args.push("--branch", git.ref);
   args.push(git.cloneUrl, tmp);

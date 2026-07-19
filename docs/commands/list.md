@@ -2,13 +2,13 @@
 description: List the available plugin templates.
 ---
 
-# agkit list
+# agmk list
 
 List the built-in plugin templates you can scaffold from with
-[`agkit add`](add.md) or [`agkit init --plugin`](init.md).
+[`agmk add`](add.md) or [`agmk init --plugin`](init.md).
 
 ```bash
-agkit list
+agmk list
 ```
 
 ## Output
@@ -26,12 +26,12 @@ The five built-in templates and what each exposes:
 `list` also reminds you that remote and local templates work too:
 
 ```bash
-agkit add gh:owner/repo/dir my-plugin
-agkit add gl:owner/repo#v2 my-plugin
-agkit add https://git.company.io/team/templates.git//skill-fr my-plugin
-agkit add ./local-template my-plugin
+agmk add gh:owner/repo/dir my-plugin
+agmk add gl:owner/repo#v2 my-plugin
+agmk add https://git.company.io/team/templates.git//skill-fr my-plugin
+agmk add ./local-template my-plugin
 ```
 
 ## See also
 
-* [`agkit add`](add.md) · [Template & source spec](../reference/template-spec.md)
+* [`agmk add`](add.md) · [Template & source spec](../reference/template-spec.md)

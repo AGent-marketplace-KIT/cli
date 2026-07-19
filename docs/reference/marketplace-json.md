@@ -7,8 +7,8 @@ description: The canonical catalog file and the per-plugin manifest.
 `.claude-plugin/marketplace.json` is the **canonical catalog** — the single
 source of truth every command reads and writes. It follows the official
 [Claude Code marketplace schema](https://json.schemastore.org/claude-code-marketplace.json).
-Prefer letting agkit maintain it; edit by hand only for fields agkit does not
-manage (then run [`agkit sync`](../commands/sync.md)).
+Prefer letting agmk maintain it; edit by hand only for fields agmk does not
+manage (then run [`agmk sync`](../commands/sync.md)).
 
 ## Shape
 
@@ -73,7 +73,7 @@ plugins, mirrored from the plugin's manifest by `sync`.
 | `name` | string | Plugin name, kebab-case, unique in the catalog. |
 | `source` | string \| object | Where the plugin's files come from — see below. |
 | `description` | string | One-line summary. |
-| `version` | string | Semver. For local plugins, mirrored from the manifest; bumped by [`agkit bump`](../commands/bump.md). |
+| `version` | string | Semver. For local plugins, mirrored from the manifest; bumped by [`agmk bump`](../commands/bump.md). |
 | `author` | object | `{ name, email?, url? }`. |
 | `keywords` | string[] | Adds a Keywords column to the generated README table. |
 | `homepage` | string | Linked from the plugin's name in the README table. |
@@ -98,7 +98,7 @@ time. Three forms, each optionally pinned with `ref` (branch/tag) and/or `sha`
 { "source": "git-subdir", "url": "https://gitlab.com/team/marketplace.git", "path": "my-plugin" }
 ```
 
-agkit writes these for you from an [`agkit add`](../commands/add.md) spec — see
+agmk writes these for you from an [`agmk add`](../commands/add.md) spec — see
 [Template & source spec](template-spec.md).
 
 ## The per-plugin manifest
@@ -118,7 +118,7 @@ and `bump` writes its `version`.
 }
 ```
 
-## Files agkit generates (do not hand-edit)
+## Files agmk generates (do not hand-edit)
 
 | Path | Written by | For |
 | :--- | :--- | :--- |

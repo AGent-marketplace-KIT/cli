@@ -8,8 +8,8 @@ import type { PluginEntry } from "./marketplace.js";
  */
 
 /** Markers delimiting the auto-maintained plugin list in README.md / AGENTS.md. */
-export const PLUGINS_START = "<!-- agkit:plugins:start -->";
-export const PLUGINS_END = "<!-- agkit:plugins:end -->";
+export const PLUGINS_START = "<!-- agmk:plugins:start -->";
+export const PLUGINS_END = "<!-- agmk:plugins:end -->";
 
 export const CHANGELOG_HEADER = "# Changelog";
 
@@ -31,7 +31,7 @@ export function replaceBetweenMarkers(
 }
 
 const EMPTY_HINT =
-  "_No plugins yet. Add one with `agkit add <template> <name>`._";
+  "_No plugins yet. Add one with `agmk add <template> <name>`._";
 
 /**
  * Markdown table of the catalog for README.md. A `Keywords` column is added

@@ -1,26 +1,26 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/AGent-marketplace-KIT/cli/main/agkit.svg" alt="agkit — the isometric monolith logo" width="128" height="128" />
+<img src="https://raw.githubusercontent.com/AGent-marketplace-KIT/cli/main/agmk.svg" alt="agmk — the isometric monolith logo" width="128" height="128" />
 
-# **AG**ent marketplace **KIT**
+# **AG**ent **M**arketplace **K**it
 
 **One canonical catalog → every AI coding agent → any Git forge.**
 
 Scaffold and manage **plugin marketplaces for Claude Code · GitHub Copilot · OpenAI Codex · Cursor**,
 distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a self‑hosted forge.
 
-[![npm version](https://img.shields.io/npm/v/agkit?color=6366f1&logo=npm&logoColor=white&label=agkit)](https://www.npmjs.com/package/agkit)
-[![npm downloads](https://img.shields.io/npm/dm/agkit?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agkit)
+[![npm version](https://img.shields.io/npm/v/agmk?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/agmk)
+[![npm downloads](https://img.shields.io/npm/dm/agmk?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agmk)
 [![CI](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/AGent-marketplace-KIT/cli/actions/workflows/ci.yml)
-[![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/node/v/agmk?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/website-agkit-6366f1?logo=googlechrome&logoColor=white)](https://agent-marketplace-kit.github.io/)
-[![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agkit-docs)
+[![Website](https://img.shields.io/badge/website-agmk-6366f1?logo=googlechrome&logoColor=white)](https://agent-marketplace-kit.github.io/)
+[![Docs](https://img.shields.io/badge/docs-gitbook-3884FF?logo=gitbook&logoColor=white)](https://agent-marketplace-kit.gitbook.io/agmk-docs)
 
 *`init` · `add` · `build` · `sync` · `bump` · `validate` · `list`*
 
 🌐 **Website:** [agent-marketplace-kit.github.io](https://agent-marketplace-kit.github.io/)
-📖 **Documentation:** [agent-marketplace-kit.gitbook.io/agkit-docs](https://agent-marketplace-kit.gitbook.io/agkit-docs)
+📖 **Documentation:** [agent-marketplace-kit.gitbook.io/agmk-docs](https://agent-marketplace-kit.gitbook.io/agmk-docs)
 
 </div>
 
@@ -30,14 +30,14 @@ distributed through **any Git host** — GitHub, GitLab, Bitbucket, Gitea, or a 
 <!-- -->
 
 > [!TIP]
-> 📚 **Full documentation lives at [agent-marketplace-kit.gitbook.io/agkit-docs](https://agent-marketplace-kit.gitbook.io/agkit-docs).**
+> 📚 **Full documentation lives at [agent-marketplace-kit.gitbook.io/agmk-docs](https://agent-marketplace-kit.gitbook.io/agmk-docs).**
 > Guides, command reference, and end-to-end walkthroughs are maintained there.
 
 Think **`ng` for Angular, but for agent plugin marketplaces**: `init` gives you a push‑ready repository, and `add` / `build` / `sync` / `bump` / `validate` cover the whole life of the project afterwards.
 
 ---
 
-## ✨ Why agkit
+## ✨ Why agmk
 
 - 🧩 **Multi‑agent** — one repository serves Claude Code, GitHub Copilot, OpenAI Codex, and Cursor.
 - 🌐 **Forge‑agnostic** — distribute via GitHub, GitLab, Bitbucket, Gitea, or self‑hosted, with a plain `git push`.
@@ -53,8 +53,8 @@ Think **`ng` for Angular, but for agent plugin marketplaces**: `init` gives you 
 Requires **Node.js ≥ 22**. Run it on demand with `npx` (nothing to install), or install the CLI globally:
 
 ```bash
-npx agkit --help          # run without installing
-npm install -g agkit      # or install the `agkit` command globally
+npx agmk --help          # run without installing
+npm install -g agmk      # or install the `agmk` command globally
 ```
 
 ---
@@ -64,29 +64,29 @@ npm install -g agkit      # or install the `agkit` command globally
 Create and distribute your first marketplace in **four steps**:
 
 ```bash
-npx agkit init my-marketplace   # 1. scaffold a push-ready repository
+npx agmk init my-marketplace   # 1. scaffold a push-ready repository
 cd my-marketplace
-agkit add skill tdd-coach       # 2. add a plugin from a built-in template
-agkit validate                  # 3. check the catalog is valid
+agmk add skill tdd-coach       # 2. add a plugin from a built-in template
+agmk validate                  # 3. check the catalog is valid
 git remote add origin <your-git-url>
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main   # 4. distribute via git
 ```
 
 That's the whole loop — once pushed, anyone can install your plugins straight from the repo (the per‑agent install command is in the **Create a marketplace for your agent** section below). `init` targets **Claude Code** and **GitHub Copilot** by default; add `--agents codex,cursor` to serve more.
 
-Step 2 has more shapes — reference a remote plugin without cloning it, vendor a template into your repo, or scaffold a plugin on its own with `agkit init --plugin`. All of them are laid out in **[Adding plugins](#-adding-plugins)**.
+Step 2 has more shapes — reference a remote plugin without cloning it, vendor a template into your repo, or scaffold a plugin on its own with `agmk init --plugin`. All of them are laid out in **[Adding plugins](#-adding-plugins)**.
 
 ---
 
 ## 🧩 How agents consume your marketplace
 
-agkit always writes **one canonical catalog** — `.claude-plugin/marketplace.json` — plus your plugins under `plugins/<name>/`. That catalog is the single source of truth. How each agent reads it falls into three groups:
+agmk always writes **one canonical catalog** — `.claude-plugin/marketplace.json` — plus your plugins under `plugins/<name>/`. That catalog is the single source of truth. How each agent reads it falls into three groups:
 
 ```mermaid
 flowchart TD
-    DEV["agkit init · add · bump · sync"] --> CAT[".claude-plugin/marketplace.json<br/>+ plugins/&lt;name&gt;<br/><b>— canonical catalog —</b>"]
+    DEV["agmk init · add · bump · sync"] --> CAT[".claude-plugin/marketplace.json<br/>+ plugins/&lt;name&gt;<br/><b>— canonical catalog —</b>"]
     CAT -->|read as-is, no build| NATIVE["🟢 Native<br/>Claude Code · GitHub Copilot"]
-    CAT -->|agkit build| GEN["⚙️ Generated registries<br/>OpenAI Codex · Cursor"]
+    CAT -->|agmk build| GEN["⚙️ Generated registries<br/>OpenAI Codex · Cursor"]
     CAT -.->|no generation yet| PLANNED["🚧 Not supported yet<br/>Gemini · OpenCode · Windsurf · Kiro"]
     NATIVE --> PUSH["git push → any forge"]
     GEN --> PUSH
@@ -94,8 +94,8 @@ flowchart TD
 ```
 
 - 🟢 **Native (no build step)** — **Claude Code** and **GitHub Copilot** read `.claude-plugin/marketplace.json` directly. Push the repo and it installs.
-- ⚙️ **Generated registry (`agkit build`)** — **Codex** and **Cursor** install from their own committed registry, which `agkit build` derives from the same canonical catalog. You run `agkit build` once to enable a target; after that `add` / `bump` / `sync` keep it fresh automatically.
-- 🚧 **Not supported yet** — **Gemini**, **OpenCode**, **Windsurf** and **Kiro** can be passed to `--agents`, but agkit only records the intent and writes install notes for them. **No artifacts are generated, so consumers cannot install from these agents.** See [Not supported yet](#-not-supported-yet).
+- ⚙️ **Generated registry (`agmk build`)** — **Codex** and **Cursor** install from their own committed registry, which `agmk build` derives from the same canonical catalog. You run `agmk build` once to enable a target; after that `add` / `bump` / `sync` keep it fresh automatically.
+- 🚧 **Not supported yet** — **Gemini**, **OpenCode**, **Windsurf** and **Kiro** can be passed to `--agents`, but agmk only records the intent and writes install notes for them. **No artifacts are generated, so consumers cannot install from these agents.** See [Not supported yet](#-not-supported-yet).
 
 > [!TIP]
 > You can target several agents from a single repository — the plugin content under `plugins/` is shared across all of them.
@@ -106,7 +106,7 @@ flowchart TD
 
 Choose targets at init with `--agents`. Every flow ends with a normal `git push`; distribution works from any forge.
 
-| Agent | Type | `agkit build`? | Consumers install with |
+| Agent | Type | `agmk build`? | Consumers install with |
 | :---- | :--- | :------------: | :--------------------- |
 | **Claude Code** | 🟢 Native | — | `/plugin marketplace add …` |
 | **GitHub Copilot** | 🟢 Native | — | `copilot plugin marketplace add …` |
@@ -120,10 +120,10 @@ Choose targets at init with `--agents`. Every flow ends with a normal `git push`
 <br/>
 
 ```bash
-agkit init my-marketplace --agents claude-code
+agmk init my-marketplace --agents claude-code
 cd my-marketplace
-agkit add skill my-skill
-agkit validate
+agmk add skill my-skill
+agmk validate
 git remote add origin <your-git-url>
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main
 ```
@@ -145,10 +145,10 @@ Consumers install in a Claude Code session:
 The default init already includes Copilot; to target it explicitly use `--agents copilot` (or `--agents claude-code,copilot`).
 
 ```bash
-agkit init my-marketplace --agents claude-code,copilot
+agmk init my-marketplace --agents claude-code,copilot
 cd my-marketplace
-agkit add skill my-skill
-agkit validate
+agmk add skill my-skill
+agmk validate
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main
 ```
 
@@ -166,14 +166,14 @@ copilot plugin install my-skill@my-marketplace
 
 <br/>
 
-Codex installs from its own registry, which `agkit build` generates from the catalog.
+Codex installs from its own registry, which `agmk build` generates from the catalog.
 
 ```bash
-agkit init my-marketplace --agents codex
+agmk init my-marketplace --agents codex
 cd my-marketplace
-agkit add skill my-skill
-agkit build          # generates .agents/plugins/marketplace.json + plugins/<name>/.codex-plugin/plugin.json
-agkit validate
+agmk add skill my-skill
+agmk build          # generates .agents/plugins/marketplace.json + plugins/<name>/.codex-plugin/plugin.json
+agmk validate
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main
 ```
 
@@ -192,14 +192,14 @@ The Codex registry format follows the official Codex plugin docs (`.agents/plugi
 
 <br/>
 
-Cursor installs from a committed `.cursor-plugin/` registry, also generated by `agkit build`.
+Cursor installs from a committed `.cursor-plugin/` registry, also generated by `agmk build`.
 
 ```bash
-agkit init my-marketplace --agents cursor
+agmk init my-marketplace --agents cursor
 cd my-marketplace
-agkit add skill my-skill
-agkit build          # generates .cursor-plugin/marketplace.json + plugins/<name>/.cursor-plugin/plugin.json
-agkit validate
+agmk add skill my-skill
+agmk build          # generates .cursor-plugin/marketplace.json + plugins/<name>/.cursor-plugin/plugin.json
+agmk validate
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main
 ```
 
@@ -213,11 +213,11 @@ Consumers add the marketplace in Cursor, then install the plugin by name.
 <br/>
 
 ```bash
-agkit init my-marketplace --agents claude-code,copilot,codex,cursor
+agmk init my-marketplace --agents claude-code,copilot,codex,cursor
 cd my-marketplace
-agkit add skill my-skill
-agkit build          # generates the Codex and Cursor registries; Claude Code and Copilot need none
-agkit validate
+agmk add skill my-skill
+agmk build          # generates the Codex and Cursor registries; Claude Code and Copilot need none
+agmk validate
 git add -A && git commit -m "feat: initial marketplace" && git push -u origin main
 ```
 
@@ -229,24 +229,24 @@ git add -A && git commit -m "feat: initial marketplace" && git push -u origin ma
 
 | Command | What it does |
 | :------ | :----------- |
-| `agkit init [dir]` | Scaffolds a git-first marketplace: `.claude-plugin/marketplace.json` (with `$schema`, `pluginRoot`, `targets`), `plugins/`, `AGENTS.md`, a per-agent README, `examples/team-settings.json`, CI (GitHub Actions or GitLab CI), `.gitignore`, `git init`. Pick target agents with `--agents` (see the **Target agents** section). Non-interactive with `-y`. Use **`--plugin [template]`** to instead scaffold a **standalone plugin** in `[dir]` — just `.claude-plugin/plugin.json` + content, its own git repo, **no marketplace** — ready to reference from any catalog (see **Adding plugins**). |
-| `agkit add <template\|spec> <name>` | Registers a plugin in the catalog and refreshes the README table and `AGENTS.md`. A **remote git source** — bare `owner/repo`, `gh:owner/repo`, `gl:owner/repo`, or any git URL (`//subdir`, `#ref` supported) — is **referenced by default** as an object `source` (`github` / `url` / `git-subdir`): nothing is cloned, the agent fetches it at install time. Pin it with `--ref <branch\|tag>` / `--sha <commit>`. A **built-in template** (`skill`, `command`, `agent`, `hook`, `mcp`) or a **local path** is scaffolded into `plugins/<name>/`. Add **`--vendor`** to a remote source to clone and scaffold from it (treat the repo as a template) instead of referencing it. |
-| `agkit build [--target] [--check]` | Generates the registries for **Codex** and **Cursor** from the catalog: their committed `marketplace.json` + per-plugin manifest mirrors. Default targets are the ones in `metadata.targets`; `--target codex,cursor` overrides. `--check` fails on drift (CI). |
-| `agkit bump [plugin] [level]` | Bumps a plugin version from conventional commits scoped to its directory since the last `<plugin>@x.y.z` tag (`feat`→minor, breaking→major, else patch), or an explicit `major\|minor\|patch`. Prepends a dated entry to `plugins/<name>/CHANGELOG.md` from those commits. `--tag` commits and tags; `--dry-run` previews. Catalog, README, `AGENTS.md`, and any built registries stay in sync. |
-| `agkit sync` | Reconciles the catalog with what's on disk. Source of truth: each plugin's `.claude-plugin/plugin.json`. Adds missing entries, fixes drift, flags orphans, regenerates the README table and the `AGENTS.md` plugin list, and refreshes any already-built Codex/Cursor registry. |
-| `agkit validate [--strict]` | Local checks (JSON validity, kebab-case, reserved names, source resolution, manifest presence, version drift) plus delegation to `claude plugin validate` when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
-| `agkit list` | Lists available plugin templates. |
+| `agmk init [dir]` | Scaffolds a git-first marketplace: `.claude-plugin/marketplace.json` (with `$schema`, `pluginRoot`, `targets`), `plugins/`, `AGENTS.md`, a per-agent README, `examples/team-settings.json`, CI (GitHub Actions or GitLab CI), `.gitignore`, `git init`. Pick target agents with `--agents` (see the **Target agents** section). Non-interactive with `-y`. Use **`--plugin [template]`** to instead scaffold a **standalone plugin** in `[dir]` — just `.claude-plugin/plugin.json` + content, its own git repo, **no marketplace** — ready to reference from any catalog (see **Adding plugins**). |
+| `agmk add <template\|spec> <name>` | Registers a plugin in the catalog and refreshes the README table and `AGENTS.md`. A **remote git source** — bare `owner/repo`, `gh:owner/repo`, `gl:owner/repo`, or any git URL (`//subdir`, `#ref` supported) — is **referenced by default** as an object `source` (`github` / `url` / `git-subdir`): nothing is cloned, the agent fetches it at install time. Pin it with `--ref <branch\|tag>` / `--sha <commit>`. A **built-in template** (`skill`, `command`, `agent`, `hook`, `mcp`) or a **local path** is scaffolded into `plugins/<name>/`. Add **`--vendor`** to a remote source to clone and scaffold from it (treat the repo as a template) instead of referencing it. |
+| `agmk build [--target] [--check]` | Generates the registries for **Codex** and **Cursor** from the catalog: their committed `marketplace.json` + per-plugin manifest mirrors. Default targets are the ones in `metadata.targets`; `--target codex,cursor` overrides. `--check` fails on drift (CI). |
+| `agmk bump [plugin] [level]` | Bumps a plugin version from conventional commits scoped to its directory since the last `<plugin>@x.y.z` tag (`feat`→minor, breaking→major, else patch), or an explicit `major\|minor\|patch`. Prepends a dated entry to `plugins/<name>/CHANGELOG.md` from those commits. `--tag` commits and tags; `--dry-run` previews. Catalog, README, `AGENTS.md`, and any built registries stay in sync. |
+| `agmk sync` | Reconciles the catalog with what's on disk. Source of truth: each plugin's `.claude-plugin/plugin.json`. Adds missing entries, fixes drift, flags orphans, regenerates the README table and the `AGENTS.md` plugin list, and refreshes any already-built Codex/Cursor registry. |
+| `agmk validate [--strict]` | Local checks (JSON validity, kebab-case, reserved names, source resolution, manifest presence, version drift) plus delegation to `claude plugin validate` when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
+| `agmk list` | Lists available plugin templates. |
 
 ---
 
 ## 🤖 Target agents
 
-`agkit init --agents <list>` records the agents you want to serve and adapts the scaffold. Default: `claude-code,copilot`.
+`agmk init --agents <list>` records the agents you want to serve and adapts the scaffold. Default: `claude-code,copilot`.
 
-| Agents | How agkit serves them |
+| Agents | How agmk serves them |
 | :----- | :------------------- |
 | **Claude Code, GitHub Copilot** | Native. The catalog is read as-is — per-agent install docs and the team-settings path are wired at init, nothing to generate. |
-| **Codex, Cursor** | `agkit build` generates the committed registry + per-plugin manifest mirrors from the catalog. `sync`/`add`/`bump` keep it fresh once built. |
+| **Codex, Cursor** | `agmk build` generates the committed registry + per-plugin manifest mirrors from the catalog. `sync`/`add`/`bump` keep it fresh once built. |
 | **Gemini, OpenCode, Windsurf, Kiro** | 🚧 **Not supported yet.** The id is recorded in `metadata.targets` and documented in the README — nothing is generated. |
 
 Every init also writes a root `AGENTS.md`, read natively by most agents for repository context.
@@ -255,12 +255,12 @@ Every init also writes a root `AGENTS.md`, read natively by most agents for repo
 
 ## 🚧 Not supported yet
 
-`--agents` accepts `gemini`, `opencode`, `windsurf` and `kiro`, but **agkit cannot make a marketplace installable from these agents today**. Passing them does exactly two things:
+`--agents` accepts `gemini`, `opencode`, `windsurf` and `kiro`, but **agmk cannot make a marketplace installable from these agents today**. Passing them does exactly two things:
 
 1. records the id in `metadata.targets` of your `marketplace.json`;
 2. writes an install section in the README, flagged as planned.
 
-No artifacts are generated. `agkit build --target windsurf` will refuse the target with a `Not tier-2 buildable (ignored)` warning, and `init` prints the same caveat when you select one. Treat these ids as **declared intent**, not as working support.
+No artifacts are generated. `agmk build --target windsurf` will refuse the target with a `Not tier-2 buildable (ignored)` warning, and `init` prints the same caveat when you select one. Treat these ids as **declared intent**, not as working support.
 
 The reason is structural: unlike Codex and Cursor, these agents have **no marketplace or registry concept**. They only read local file trees — `.windsurf/rules/` and `.windsurf/workflows/` for Windsurf, `.opencode/skills/` (plus `.claude/skills/`) for OpenCode. A registry committed to your repository is not something they can fetch, so supporting them means installing files into the *consumer's* project rather than publishing a catalog — a different distribution model, not merely another generator.
 
@@ -273,34 +273,34 @@ If you need one of these agents today, the workable path is to copy the plugin c
 
 ## 🔄 Keeping registries fresh
 
-Generation is opt-in: run `agkit build` once to enable Codex/Cursor. From then on, `agkit add`, `agkit bump`, and `agkit sync` refresh the generated registries automatically, so they never drift as plugins change. In CI, run `agkit build --check` to fail the build if a committed registry is out of date (the generated GitHub Actions / GitLab CI workflows already do this).
+Generation is opt-in: run `agmk build` once to enable Codex/Cursor. From then on, `agmk add`, `agmk bump`, and `agmk sync` refresh the generated registries automatically, so they never drift as plugins change. In CI, run `agmk build --check` to fail the build if a committed registry is out of date (the generated GitHub Actions / GitLab CI workflows already do this).
 
 ---
 
 ## 📝 Generated documentation
 
-agkit maintains a small set of human-facing docs derived from the canonical catalog, so they never drift:
+agmk maintains a small set of human-facing docs derived from the canonical catalog, so they never drift:
 
-- **README plugin table** and **`AGENTS.md` plugin list** — regenerated between `<!-- agkit:plugins:start -->` / `<!-- agkit:plugins:end -->` markers on every mutating command (`add`, `bump`, `sync`). The name links to a plugin's `homepage` when set, and a `Keywords` column appears when any plugin declares keywords. Drop the same markers into any Markdown file to have that list maintained there too.
-- **Per-plugin `CHANGELOG.md`** — `agkit bump` prepends a dated, newest-on-top entry built from the conventional commits it analyses, so each plugin carries its own release history (committed alongside the bump with `--tag`).
+- **README plugin table** and **`AGENTS.md` plugin list** — regenerated between `<!-- agmk:plugins:start -->` / `<!-- agmk:plugins:end -->` markers on every mutating command (`add`, `bump`, `sync`). The name links to a plugin's `homepage` when set, and a `Keywords` column appears when any plugin declares keywords. Drop the same markers into any Markdown file to have that list maintained there too.
+- **Per-plugin `CHANGELOG.md`** — `agmk bump` prepends a dated, newest-on-top entry built from the conventional commits it analyses, so each plugin carries its own release history (committed alongside the bump with `--tag`).
 
-Everything derives from `.claude-plugin/marketplace.json` and the per-plugin manifests — edit those (or run `agkit sync`) and the docs follow.
+Everything derives from `.claude-plugin/marketplace.json` and the per-plugin manifests — edit those (or run `agmk sync`) and the docs follow.
 
 ---
 
 ## 📥 Adding plugins
 
-A plugin can live **inside** your marketplace (its files committed next to the catalog) or **outside** it (kept in its own repo and fetched by the agent at install time). `agkit add` handles both; `agkit init --plugin` scaffolds a plugin as a standalone repo. The table maps each intent to a command and the `source` it writes to `marketplace.json`:
+A plugin can live **inside** your marketplace (its files committed next to the catalog) or **outside** it (kept in its own repo and fetched by the agent at install time). `agmk add` handles both; `agmk init --plugin` scaffolds a plugin as a standalone repo. The table maps each intent to a command and the `source` it writes to `marketplace.json`:
 
 | You want to… | Command | Resulting `source` | Files copied in? |
 | :----------- | :------ | :----------------- | :--------------- |
-| Scaffold a new plugin from a **built-in** template | `agkit add skill my-skill` | `"./plugins/my-skill"` | ✅ scaffolded |
-| Scaffold from a **local** template directory | `agkit add ./templates/hook-guard no-secrets` | `"./plugins/no-secrets"` | ✅ scaffolded |
-| Create a plugin **without a marketplace** | `agkit init --plugin skill my-skill` | *(its own repo)* | ✅ scaffolded |
-| Reference a repo that **is a plugin** (GitHub) | `agkit add acme/deploy deploy` | `{ "source": "github", "repo": … }` | ❌ referenced |
-| Reference a repo that **is a plugin** (any forge) | `agkit add https://gitlab.com/team/plugin.git gl` | `{ "source": "url", "url": … }` | ❌ referenced |
-| Reference a plugin **inside a marketplace/monorepo** | `agkit add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin` | `{ "source": "git-subdir", "url": …, "path": "my-plugin" }` | ❌ referenced |
-| **Vendor** a remote template into your marketplace | `agkit add gh:my-org/templates/kata-fr gilded-rose --vendor` | `"./plugins/gilded-rose"` | ✅ cloned + scaffolded |
+| Scaffold a new plugin from a **built-in** template | `agmk add skill my-skill` | `"./plugins/my-skill"` | ✅ scaffolded |
+| Scaffold from a **local** template directory | `agmk add ./templates/hook-guard no-secrets` | `"./plugins/no-secrets"` | ✅ scaffolded |
+| Create a plugin **without a marketplace** | `agmk init --plugin skill my-skill` | *(its own repo)* | ✅ scaffolded |
+| Reference a repo that **is a plugin** (GitHub) | `agmk add acme/deploy deploy` | `{ "source": "github", "repo": … }` | ❌ referenced |
+| Reference a repo that **is a plugin** (any forge) | `agmk add https://gitlab.com/team/plugin.git gl` | `{ "source": "url", "url": … }` | ❌ referenced |
+| Reference a plugin **inside a marketplace/monorepo** | `agmk add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin` | `{ "source": "git-subdir", "url": …, "path": "my-plugin" }` | ❌ referenced |
+| **Vendor** a remote template into your marketplace | `agmk add gh:my-org/templates/kata-fr gilded-rose --vendor` | `"./plugins/gilded-rose"` | ✅ cloned + scaffolded |
 
 Rule of thumb: **a remote git source is referenced by default** (no clone); pass **`--vendor`** only when you want its files copied into your repo.
 
@@ -309,8 +309,8 @@ Rule of thumb: **a remote git source is referenced by default** (no clone); pass
 Built-in templates (`skill`, `command`, `agent`, `hook`, `mcp`) and local paths are scaffolded into `plugins/<name>/` and registered with a relative `"./plugins/<name>"` source:
 
 ```bash
-agkit add skill tdd-coach                       # built-in template
-agkit add ./shared-templates/hook-guard guard   # a local template directory
+agmk add skill tdd-coach                       # built-in template
+agmk add ./shared-templates/hook-guard guard   # a local template directory
 ```
 
 A **template** is any directory containing `.claude-plugin/plugin.json` (adopted, `name` rewritten) or `plugin.json.tpl`. Files ending in `.tpl` are rendered with `{{pluginName}}`, `{{pluginTitle}}`, `{{description}}`, `{{authorName}}` — in contents **and** in file/directory names. Executable bits are preserved.
@@ -318,41 +318,41 @@ A **template** is any directory containing `.claude-plugin/plugin.json` (adopted
 To create a plugin on its own, **outside any marketplace**, use `init --plugin`. It writes just `.claude-plugin/plugin.json` + the template content and makes the folder its own git repo (unless it's already inside one, e.g. dropped into a marketplace's `plugins/`):
 
 ```bash
-agkit init --plugin skill ./my-skill            # standalone plugin repo, no marketplace
+agmk init --plugin skill ./my-skill            # standalone plugin repo, no marketplace
 # push it somewhere, then reference it from any marketplace:
-agkit add my-org/my-skill my-skill              # (run inside a marketplace project)
+agmk add my-org/my-skill my-skill              # (run inside a marketplace project)
 ```
 
 ### Remote plugins (referenced — the default)
 
-When the spec is a **remote git repo**, agkit writes an object `source` the agent resolves at install time — **nothing is cloned**, no files are added to your marketplace. The spec grammar (bare `owner/repo`, `gh:`/`gl:` shorthands, git URLs, `//subdir`, `#ref`) maps to the schema's three git forms:
+When the spec is a **remote git repo**, agmk writes an object `source` the agent resolves at install time — **nothing is cloned**, no files are added to your marketplace. The spec grammar (bare `owner/repo`, `gh:`/`gl:` shorthands, git URLs, `//subdir`, `#ref`) maps to the schema's three git forms:
 
 ```bash
 # The repo IS the plugin (its .claude-plugin/plugin.json is at the root):
-agkit add acme/deploy-plugin deploy                    # → { "source": "github", "repo": "acme/deploy-plugin" }
-agkit add https://gitlab.com/team/plugin.git gl-tools  # → { "source": "url", "url": "https://gitlab.com/team/plugin.git" }
+agmk add acme/deploy-plugin deploy                    # → { "source": "github", "repo": "acme/deploy-plugin" }
+agmk add https://gitlab.com/team/plugin.git gl-tools  # → { "source": "url", "url": "https://gitlab.com/team/plugin.git" }
 
 # The plugin is a SUBDIRECTORY of a bigger repo — a marketplace or a monorepo.
 # Point at the plugin's folder (it must contain .claude-plugin/plugin.json):
-agkit add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
+agmk add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
 #   → { "source": "git-subdir", "url": "https://gitlab.com/team/marketplace.git", "path": "my-plugin" }
 ```
 
 Pin any referenced source to a branch/tag with `--ref` (or `#ref` in the spec) and to an exact commit with `--sha <40-hex>`:
 
 ```bash
-agkit add acme/deploy-plugin deploy --ref v2.0.0 --sha a1b2c3…  # or  agkit add acme/deploy-plugin#v2.0.0 deploy
+agmk add acme/deploy-plugin deploy --ref v2.0.0 --sha a1b2c3…  # or  agmk add acme/deploy-plugin#v2.0.0 deploy
 ```
 
 > **Referencing vs. consuming.** `git-subdir` points **directly at a plugin folder** — it does *not* read that repo's own `marketplace.json`. Use it to **re-catalog one plugin** from someone else's marketplace into yours. If you only want to *use* their plugins, add their marketplace directly instead: `/plugin marketplace add team/marketplace` then `/plugin install my-plugin@their-marketplace`.
 
 ### Vendoring a remote template (`--vendor`)
 
-Add **`--vendor`** to a remote spec to treat the repo as a **template**: agkit clones it (shallow), renders its `.tpl` files, and copies the result into `plugins/<name>/` — so the plugin now lives in, and releases with, your marketplace (relative `"./plugins/<name>"` source). Use it to seed a plugin from a shared team template:
+Add **`--vendor`** to a remote spec to treat the repo as a **template**: agmk clones it (shallow), renders its `.tpl` files, and copies the result into `plugins/<name>/` — so the plugin now lives in, and releases with, your marketplace (relative `"./plugins/<name>"` source). Use it to seed a plugin from a shared team template:
 
 ```bash
-agkit add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
-agkit add "https://gitlab.company.io/craft/templates//skill-ddd#v2" tactical-ddd --vendor
+agmk add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
+agmk add "https://gitlab.company.io/craft/templates//skill-ddd#v2" tactical-ddd --vendor
 ```
 
 Pin the vendored clone with `#ref` in the spec (as above). The clone's `.git` is never copied into the plugin.

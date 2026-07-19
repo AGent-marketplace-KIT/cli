@@ -17,7 +17,7 @@ afterEach(() => {
 
 /** A minimal, valid marketplace on disk with an empty catalog. */
 function newMarketplace(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-add-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-add-"));
   tmpDirs.push(root);
   writeMarketplace(root, {
     name: "test-market",
@@ -118,7 +118,7 @@ describe("addPlugin — vendoring", () => {
     "clones a remote template and scaffolds it into the marketplace",
     async () => {
       // A throwaway git repo that is itself a plugin template.
-      const tpl = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-vendtpl-"));
+      const tpl = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-vendtpl-"));
       tmpDirs.push(tpl);
       fs.mkdirSync(path.join(tpl, ".claude-plugin"), { recursive: true });
       fs.writeFileSync(

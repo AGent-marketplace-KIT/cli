@@ -121,7 +121,7 @@ export async function bumpCommand(
   const root = findMarketplaceRoot(startDir);
   if (!root) {
     p.log.error(
-      "No .claude-plugin/marketplace.json found. Run `agkit init` first.",
+      "No .claude-plugin/marketplace.json found. Run `agmk init` first.",
     );
     process.exitCode = 1;
     return;

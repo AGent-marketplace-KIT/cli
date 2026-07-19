@@ -2,13 +2,13 @@
 description: Validate the catalog — local checks plus the official validator.
 ---
 
-# agkit validate
+# agmk validate
 
-Validate the marketplace catalog. Runs agkit's local checks and, when the Claude
+Validate the marketplace catalog. Runs agmk's local checks and, when the Claude
 Code CLI is installed, delegates to the official `claude plugin validate`.
 
 ```bash
-agkit validate [options]
+agmk validate [options]
 ```
 
 ## Options
@@ -37,18 +37,18 @@ Official validation (when `claude` is on the `PATH`):
 ## Output & exit code
 
 Prints each warning and error. On any error it prints a summary and exits
-**non-zero** — so `agkit validate` is a drop-in CI gate. On success it confirms
+**non-zero** — so `agmk validate` is a drop-in CI gate. On success it confirms
 the catalog is valid, noting `[local checks only]` if the official validator was
 not available.
 
 ## Examples
 
 ```bash
-agkit validate            # local checks + claude plugin validate if installed
-agkit validate --strict   # warnings become errors in the official validator
+agmk validate            # local checks + claude plugin validate if installed
+agmk validate --strict   # warnings become errors in the official validator
 ```
 
 ## See also
 
-* [`agkit sync`](sync.md) · [`agkit build --check`](build.md)
+* [`agmk sync`](sync.md) · [`agmk build --check`](build.md)
 * Guide: [Publish to GitHub or GitLab](../guides/publish-to-github-or-gitlab.md#3-validate-then-build-if-needed)

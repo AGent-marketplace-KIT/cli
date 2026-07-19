@@ -7,7 +7,7 @@ description: >-
 # Update a plugin & bump its version
 
 This is the day-to-day loop for a plugin you own (a **local** plugin under
-`plugins/<name>/`): edit it, cut a new version, let agkit propagate the change to
+`plugins/<name>/`): edit it, cut a new version, let agmk propagate the change to
 the catalog and docs, then push to your forge.
 
 ## 1. Make your changes
@@ -17,7 +17,7 @@ field — description, keywords, homepage, author — edit
 `plugins/<name>/.claude-plugin/plugin.json` (the **source of truth**), not the
 catalog.
 
-Commit with **conventional-commit** messages so agkit can pick the version bump
+Commit with **conventional-commit** messages so agmk can pick the version bump
 automatically:
 
 ```bash
@@ -31,13 +31,13 @@ git commit -m "feat(tdd-coach): add a coverage gate step"
 | `feat: …` | **minor** — `0.1.0 → 0.2.0` |
 | `feat!: …` / `BREAKING CHANGE:` | **major** — `0.1.0 → 1.0.0` |
 
-agkit only counts commits that **touch the plugin's directory**, and only those
+agmk only counts commits that **touch the plugin's directory**, and only those
 made **since its last release tag** (`<plugin>@x.y.z`).
 
 ## 2. Preview the bump
 
 ```bash
-agkit bump tdd-coach --dry-run
+agmk bump tdd-coach --dry-run
 ```
 
 This prints the current → next version, the level it chose, and the commits it
@@ -47,16 +47,16 @@ commit to a release.
 ## 3. Bump
 
 ```bash
-agkit bump tdd-coach            # auto level from commits (default)
+agmk bump tdd-coach            # auto level from commits (default)
 ```
 
 You can force a level instead of `auto`:
 
 ```bash
-agkit bump tdd-coach minor      # or: major | patch
+agmk bump tdd-coach minor      # or: major | patch
 ```
 
-`agkit bump` does all of this in one shot:
+`agmk bump` does all of this in one shot:
 
 1. writes the new `version` into `plugins/tdd-coach/.claude-plugin/plugin.json`;
 2. prepends a dated entry to `plugins/tdd-coach/CHANGELOG.md`, built from your
@@ -70,13 +70,13 @@ last tag — either commit your change first, or force a level explicitly.
 
 ## 4. Commit and tag the release
 
-Let agkit commit and tag it for you with `--tag`:
+Let agmk commit and tag it for you with `--tag`:
 
 ```bash
-agkit bump tdd-coach --tag
+agmk bump tdd-coach --tag
 ```
 
-With `--tag` agkit stages everything, commits it as
+With `--tag` agmk stages everything, commits it as
 `chore(release): tdd-coach@<version>`, and creates the tag `tdd-coach@<version>`.
 That tag is the boundary the **next** `bump` measures from, so always tag your
 releases.
@@ -85,7 +85,7 @@ Prefer to review the diff first? Bump without `--tag`, inspect, then commit and
 tag by hand:
 
 ```bash
-agkit bump tdd-coach
+agmk bump tdd-coach
 git add -A
 git commit -m "chore(release): tdd-coach@0.2.0"
 git tag tdd-coach@0.2.0
@@ -100,8 +100,8 @@ git push --follow-tags
 ```
 
 (`--follow-tags` sends annotated/lightweight tags alongside the commit, so the
-release tag lands on GitHub/GitLab too.) Your CI runs `agkit validate` and
-`agkit build --check`; consumers pick up the new version the next time they
+release tag lands on GitHub/GitLab too.) Your CI runs `agmk validate` and
+`agmk build --check`; consumers pick up the new version the next time they
 install or update the plugin.
 
 ## The whole loop, condensed
@@ -111,8 +111,8 @@ install or update the plugin.
 git add plugins/tdd-coach
 git commit -m "feat(tdd-coach): add a coverage gate step"
 
-agkit bump tdd-coach --dry-run   # preview
-agkit bump tdd-coach --tag       # bump + changelog + sync + commit + tag
+agmk bump tdd-coach --dry-run   # preview
+agmk bump tdd-coach --tag       # bump + changelog + sync + commit + tag
 git push --follow-tags           # publish
 ```
 
@@ -120,17 +120,17 @@ git push --follow-tags           # publish
 
 Versions are **per plugin**: each plugin has its own manifest version, its own
 `CHANGELOG.md`, and its own `<plugin>@x.y.z` tags. Bump each independently —
-agkit scopes commit analysis to each plugin's directory, so unrelated plugins are
+agmk scopes commit analysis to each plugin's directory, so unrelated plugins are
 never dragged into a release.
 
 ## What about remote (referenced) plugins?
 
 You cannot `bump` a referenced remote plugin — its version is owned by the
-upstream repository, and agkit stores only a reference. To move to a newer
+upstream repository, and agmk stores only a reference. To move to a newer
 upstream version, re-pin the reference:
 
 ```bash
-agkit add acme/deploy-plugin deploy --ref v2.1.0   # update the pin
+agmk add acme/deploy-plugin deploy --ref v2.1.0   # update the pin
 ```
 
 See [Add a remote plugin](add-a-remote-plugin.md#pinning-to-a-branch-tag-or-commit).
@@ -141,7 +141,7 @@ No version change, just a description/keyword tweak in a plugin manifest? Skip
 `bump` and reconcile directly:
 
 ```bash
-agkit sync
+agmk sync
 git commit -am "docs(tdd-coach): clarify description"
 git push
 ```

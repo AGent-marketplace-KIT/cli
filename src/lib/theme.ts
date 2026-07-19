@@ -1,5 +1,5 @@
 /**
- * agkit brand theme — charte graphique v3.0 ("Monolithe Modulaire").
+ * agmk brand theme — charte graphique v3.0 ("Monolithe Modulaire").
  *
  * A single source of truth for the CLI's visual identity: the neon gradient
  * (Electric Indigo → Cyber Purple → Neon Pink) on Dark Code Black, rendered
@@ -110,7 +110,7 @@ export function gradient(text: string): string {
 /**
  * The brand tag used for `p.intro(...)` — a gradient wordmark preceded by the
  * terminal-prompt glyph and trailed by the pink cursor from the logo, echoing
- * the CLI-box metaphor. `label` is the sub-command (e.g. "agkit init").
+ * the CLI-box metaphor. `label` is the sub-command (e.g. "agmk init").
  */
 export function banner(label: string): string {
   if (!enabled) return `${label} _`;
@@ -123,19 +123,19 @@ const TAGLINE =
 /**
  * The isometric "monolith" logo for `--help`: a truecolor half-block rendering
  * of the brand's neon cube (glowing edges, the `>` chevron and `_` cursor on its
- * faces), generated from `agkit.svg` into {@link LOGO_ART} by
+ * faces), generated from `agmk.svg` into {@link LOGO_ART} by
  * `scripts/render-logo.py`. The wordmark, subtitle, and tagline sit to its right,
  * vertically centered. Falls back to a plain wordmark when color is unsupported.
  */
 export function logo(): string {
   if (!enabled) {
-    return `agkit — AGent marketplace KIT\n${TAGLINE}\n`;
+    return `agmk — AGent Marketplace Kit\n${TAGLINE}\n`;
   }
   // Text placed to the right of the cube (each art line is LOGO_WIDTH wide, so
   // the aside always clears the cube), roughly centered against the 16 rows.
   const aside: Record<number, string> = {
-    6: `${gradient(pc.bold("agkit"))}  ${pink(pc.bold("›_"))}`,
-    7: muted(pc.bold("AGent marketplace KIT")),
+    6: `${gradient(pc.bold("agmk"))}  ${pink(pc.bold("›_"))}`,
+    7: muted(pc.bold("AGent Marketplace Kit")),
     9: muted(TAGLINE),
   };
   const body = LOGO_ART.map((art, i) =>

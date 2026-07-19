@@ -2,13 +2,13 @@
 description: Scaffold a new plugin marketplace, or a standalone plugin.
 ---
 
-# agkit init
+# agmk init
 
 Scaffold a new, push-ready plugin marketplace (git-first) — or, with `--plugin`,
 a standalone plugin with no marketplace around it.
 
 ```bash
-agkit init [dir] [options]
+agmk init [dir] [options]
 ```
 
 ## Arguments
@@ -49,21 +49,21 @@ Known agent ids for `--agents`: `claude-code`, `copilot`, `codex`, `cursor`,
 
 * Runs `git init` automatically (unless already inside a repo).
 * **Interactive mode** additionally offers to add a starter plugin (runs
-  [`agkit add`](add.md) for you).
+  [`agmk add`](add.md) for you).
 * Rejects the [reserved marketplace names](../guides/create-a-marketplace.md#reserved-names).
 
 ## Standalone plugin mode (`--plugin`)
 
 ```bash
-agkit init --plugin skill ./my-skill
-agkit init --plugin ./my-template ./my-plugin
+agmk init --plugin skill ./my-skill
+agmk init --plugin ./my-template ./my-plugin
 ```
 
 Scaffolds just `.claude-plugin/plugin.json` + the template content and makes the
 folder its own git repo (unless it is already inside one) — **no marketplace**.
-The template value accepts the same specs as [`agkit add`](add.md): a built-in
+The template value accepts the same specs as [`agmk add`](add.md): a built-in
 name (`skill`, `command`, `agent`, `hook`, `mcp`), a local path, or a remote git
-spec. If omitted, agkit prompts (or defaults to `skill` with `-y`). Push the
+spec. If omitted, agmk prompts (or defaults to `skill` with `-y`). Push the
 result and reference it from any catalog — see
 [Add a remote plugin](../guides/add-a-remote-plugin.md).
 
@@ -71,18 +71,18 @@ result and reference it from any catalog — see
 
 ```bash
 # Interactive, into a new folder
-agkit init my-marketplace
+agmk init my-marketplace
 
 # Fully non-interactive, GitLab CI, four agents
-agkit init my-marketplace -y \
+agmk init my-marketplace -y \
   --owner "Ada" --repo https://gitlab.com/ada/my-marketplace.git \
   --ci gitlab --agents claude-code,copilot,codex,cursor
 
 # A standalone skill plugin, no marketplace
-agkit init --plugin skill ./tdd-coach
+agmk init --plugin skill ./tdd-coach
 ```
 
 ## See also
 
 * Guide: [Create a marketplace](../guides/create-a-marketplace.md)
-* [`agkit add`](add.md) · [Target agents](../reference/target-agents.md)
+* [`agmk add`](add.md) · [Target agents](../reference/target-agents.md)

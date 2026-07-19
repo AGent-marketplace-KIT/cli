@@ -53,7 +53,7 @@ describe("parseRemoteUrl", () => {
 });
 
 describe("isInsideGitRepo", () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-git-"));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-git-"));
   afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
 
   it("detects a repo at the directory itself and from a nested child", () => {

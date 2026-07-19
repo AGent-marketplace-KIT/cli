@@ -1,4 +1,4 @@
-// AUTO-GENERATED from agkit.svg by scripts/render-logo.py — do not edit by hand.
+// AUTO-GENERATED from agmk.svg by scripts/render-logo.py — do not edit by hand.
 // Regenerate with: python3 scripts/render-logo.py
 // Truecolor half-block rendering of the brand's isometric monolith.
 

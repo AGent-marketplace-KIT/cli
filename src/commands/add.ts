@@ -51,7 +51,7 @@ export async function addPlugin(
   const root = findMarketplaceRoot(startDir);
   if (!root) {
     p.log.error(
-      "No .claude-plugin/marketplace.json found here or in any parent directory. Run `agkit init` first.",
+      "No .claude-plugin/marketplace.json found here or in any parent directory. Run `agmk init` first.",
     );
     process.exitCode = 1;
     return;

@@ -1,22 +1,22 @@
 ---
-description: Scaffold a push-ready marketplace repository with agkit init.
+description: Scaffold a push-ready marketplace repository with agmk init.
 ---
 
 # Create a marketplace
 
-A marketplace is just a git repository with a canonical catalog. `agkit init`
+A marketplace is just a git repository with a canonical catalog. `agmk init`
 builds the whole thing for you.
 
 ## Interactive (recommended the first time)
 
 ```bash
-agkit init my-marketplace
+agmk init my-marketplace
 cd my-marketplace
 ```
 
-agkit asks for a name, owner, description, git remote, CI system, and target
+agmk asks for a name, owner, description, git remote, CI system, and target
 agents, then offers to add a starter plugin. Press <kbd>Enter</kbd> to accept the
-sensible defaults. If you omit the directory (`agkit init`), it scaffolds into
+sensible defaults. If you omit the directory (`agmk init`), it scaffolds into
 the current folder.
 
 ## Non-interactive (scripts / CI)
@@ -25,7 +25,7 @@ Pass everything up front and add `-y` to accept defaults for anything you did no
 specify:
 
 ```bash
-agkit init my-marketplace \
+agmk init my-marketplace \
   --name my-marketplace \
   --owner "Ada Lovelace" \
   --email ada@example.com \
@@ -36,7 +36,7 @@ agkit init my-marketplace \
   -y
 ```
 
-See every flag on the [`agkit init`](../commands/init.md) page.
+See every flag on the [`agmk init`](../commands/init.md) page.
 
 ## What gets created
 
@@ -64,15 +64,15 @@ The `--agents` flag records who you serve and adapts the scaffold. Default:
 `claude-code,copilot`.
 
 ```bash
-agkit init my-marketplace --agents claude-code,copilot,codex,cursor
+agmk init my-marketplace --agents claude-code,copilot,codex,cursor
 ```
 
 * **claude-code, copilot** are *native* (tier 1) — nothing to generate.
-* **codex, cursor** are *generated* (tier 2) — they need `agkit build` once
-  (see [Add a local plugin](add-a-local-plugin.md#tier-2-agents-run-agkit-build)).
+* **codex, cursor** are *generated* (tier 2) — they need `agmk build` once
+  (see [Add a local plugin](add-a-local-plugin.md#tier-2-agents-run-agmk-build)).
 
 You can change targets later by editing `metadata.targets` in the catalog (then
-run `agkit sync` / `agkit build`).
+run `agmk sync` / `agmk build`).
 
 ## Choosing CI
 
@@ -80,8 +80,8 @@ run `agkit sync` / `agkit build`).
 * `--ci gitlab` → `.gitlab-ci.yml` (GitLab CI)
 * `--ci none` → no CI file
 
-Both workflows run `agkit validate` and, when you have tier-2 targets,
-`agkit build --check` to fail the pipeline if a generated registry drifts.
+Both workflows run `agmk validate` and, when you have tier-2 targets,
+`agmk build --check` to fail the pipeline if a generated registry drifts.
 
 ## Reserved names
 
@@ -95,7 +95,7 @@ If you only want to build a **single plugin** to publish on its own — and let
 other marketplaces reference it — use `--plugin` instead:
 
 ```bash
-agkit init --plugin skill ./my-skill
+agmk init --plugin skill ./my-skill
 ```
 
 This scaffolds just `.claude-plugin/plugin.json` + the template content and makes

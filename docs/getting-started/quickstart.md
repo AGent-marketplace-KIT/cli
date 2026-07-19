@@ -8,10 +8,10 @@ This is the whole loop, top to bottom. Each step links to the guide that covers
 it in depth.
 
 ```bash
-npx agkit init my-marketplace   # 1. scaffold a push-ready repository
+npx agmk init my-marketplace   # 1. scaffold a push-ready repository
 cd my-marketplace
-agkit add skill tdd-coach       # 2. add a plugin from a built-in template
-agkit validate                  # 3. check the catalog is valid
+agmk add skill tdd-coach       # 2. add a plugin from a built-in template
+agmk validate                  # 3. check the catalog is valid
 git remote add origin <your-git-url>
 git add -A && git commit -m "feat: initial marketplace"
 git push -u origin main         # 4. distribute via git
@@ -21,17 +21,17 @@ Once pushed, anyone can install your plugins straight from the repo.
 
 ## What just happened
 
-1. **`agkit init my-marketplace`** created a git repository containing the
+1. **`agmk init my-marketplace`** created a git repository containing the
    canonical catalog (`.claude-plugin/marketplace.json`), a `plugins/` folder, a
    generated `README.md` and `AGENTS.md`, a CI workflow, and a team-settings
    example. It targets **Claude Code** and **GitHub Copilot** by default.
    → [Create a marketplace](../guides/create-a-marketplace.md)
-2. **`agkit add skill tdd-coach`** scaffolded a plugin from the built-in `skill`
+2. **`agmk add skill tdd-coach`** scaffolded a plugin from the built-in `skill`
    template into `plugins/tdd-coach/` and registered it in the catalog.
    → [Add a local plugin](../guides/add-a-local-plugin.md)
-3. **`agkit validate`** checked the catalog (and ran the official
+3. **`agmk validate`** checked the catalog (and ran the official
    `claude plugin validate` if the Claude Code CLI is installed).
-   → [`agkit validate`](../commands/validate.md)
+   → [`agmk validate`](../commands/validate.md)
 4. **`git push`** published it. Distribution works from any forge.
    → [Publish to GitHub or GitLab](../guides/publish-to-github-or-gitlab.md)
 

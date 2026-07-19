@@ -14,6 +14,6 @@ jobs:
         with:
           node-version: 22
       - name: Validate catalog
-        run: npx --yes agkit validate
+        run: npx --yes agmk validate
       - name: Check tier-2 artifacts are fresh
-        run: npx --yes agkit build --check
+        run: npx --yes agmk build --check

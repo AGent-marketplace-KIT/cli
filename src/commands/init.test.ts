@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function tmp(): string {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-init-"));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-init-"));
   tmpDirs.push(d);
   return d;
 }

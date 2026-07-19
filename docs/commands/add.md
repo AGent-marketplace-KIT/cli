@@ -2,16 +2,16 @@
 description: Register a plugin in the catalog — reference a remote repo or scaffold a template.
 ---
 
-# agkit add
+# agmk add
 
 Register a plugin in the marketplace catalog and refresh the README table and
 `AGENTS.md`. Run it from anywhere inside the marketplace.
 
 ```bash
-agkit add [template|spec] [name] [options]
+agmk add [template|spec] [name] [options]
 ```
 
-If you omit the spec and/or the name, agkit prompts for them interactively.
+If you omit the spec and/or the name, agmk prompts for them interactively.
 
 ## Arguments
 
@@ -31,7 +31,7 @@ If you omit the spec and/or the name, agkit prompts for them interactively.
 
 ## How the spec is resolved
 
-agkit decides what to do from the shape of the spec:
+agmk decides what to do from the shape of the spec:
 
 | Spec | Mode | Result |
 | :--- | :--- | :--- |
@@ -59,35 +59,35 @@ See the full grammar on [Template & source spec](../reference/template-spec.md).
   `{{pluginName}}`, `{{pluginTitle}}`, `{{description}}`, `{{authorName}}` in
   contents and names; executable bits preserved), forces the manifest `name` to
   match, registers a relative `source`, and runs an internal `sync`.
-* After `add`, if you target Codex/Cursor, run [`agkit build`](build.md) once so
+* After `add`, if you target Codex/Cursor, run [`agmk build`](build.md) once so
   the new plugin is installable there (subsequent adds refresh it automatically).
 
 ## Examples
 
 ```bash
 # Scaffold from a built-in template
-agkit add skill tdd-coach -d "Coaches a strict red-green-refactor loop."
+agmk add skill tdd-coach -d "Coaches a strict red-green-refactor loop."
 
 # Scaffold from a local template directory
-agkit add ./shared-templates/hook-guard no-secrets
+agmk add ./shared-templates/hook-guard no-secrets
 
 # Reference a remote plugin (no clone) — the repo IS the plugin
-agkit add acme/deploy-plugin deploy
-agkit add https://gitlab.com/team/plugin.git gl-tools
+agmk add acme/deploy-plugin deploy
+agmk add https://gitlab.com/team/plugin.git gl-tools
 
 # Reference a plugin that is a subdirectory of a bigger repo
-agkit add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
+agmk add "https://gitlab.com/team/marketplace.git//my-plugin" my-plugin
 
 # Pin a reference to a tag / commit
-agkit add acme/deploy-plugin deploy --ref v2.0.0
-agkit add acme/deploy-plugin deploy --sha a1b2c3…   # full 40-hex
+agmk add acme/deploy-plugin deploy --ref v2.0.0
+agmk add acme/deploy-plugin deploy --sha a1b2c3…   # full 40-hex
 
 # Vendor a remote template into the marketplace
-agkit add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
+agmk add gh:my-org/plugin-templates/kata-fr gilded-rose --vendor
 ```
 
 ## See also
 
 * Guides: [Add a local plugin](../guides/add-a-local-plugin.md) ·
   [Add a remote plugin](../guides/add-a-remote-plugin.md)
-* [`agkit sync`](sync.md) · [`agkit build`](build.md)
+* [`agmk sync`](sync.md) · [`agmk build`](build.md)

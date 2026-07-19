@@ -19,13 +19,13 @@
 ## Command reference
 
 * [Overview](commands/README.md)
-* [agkit init](commands/init.md)
-* [agkit add](commands/add.md)
-* [agkit build](commands/build.md)
-* [agkit sync](commands/sync.md)
-* [agkit bump](commands/bump.md)
-* [agkit validate](commands/validate.md)
-* [agkit list](commands/list.md)
+* [agmk init](commands/init.md)
+* [agmk add](commands/add.md)
+* [agmk build](commands/build.md)
+* [agmk sync](commands/sync.md)
+* [agmk bump](commands/bump.md)
+* [agmk validate](commands/validate.md)
+* [agmk list](commands/list.md)
 
 ## Reference
 

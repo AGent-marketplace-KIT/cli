@@ -2,13 +2,13 @@
 description: Reconcile the catalog and the docs with the plugins on disk.
 ---
 
-# agkit sync
+# agmk sync
 
 Reconcile `marketplace.json` and the generated docs with the plugins actually on
 disk. The **source of truth** is each plugin's `.claude-plugin/plugin.json`.
 
 ```bash
-agkit sync
+agmk sync
 ```
 
 `add` and `bump` run `sync` internally, so you call it directly mainly after
@@ -28,11 +28,11 @@ Scanning every directory under `pluginRoot` that has a
 * **sorts** plugins by name and writes `marketplace.json`;
 * **refreshes** any already-built Codex/Cursor registries;
 * **regenerates** the plugin table in `README.md` and the plugin list in
-  `AGENTS.md`, between the `<!-- agkit:plugins:start -->` /
-  `<!-- agkit:plugins:end -->` markers.
+  `AGENTS.md`, between the `<!-- agmk:plugins:start -->` /
+  `<!-- agmk:plugins:end -->` markers.
 
 {% hint style="info" %}
-Drop the same `agkit:plugins` markers into any other Markdown file and `sync`
+Drop the same `agmk:plugins` markers into any other Markdown file and `sync`
 maintains the plugin list there too.
 {% endhint %}
 
@@ -46,12 +46,12 @@ plugin, and exits **non-zero**.
 
 ```bash
 # after editing plugins/tdd-coach/.claude-plugin/plugin.json
-agkit sync
+agmk sync
 # ~ updated description of "tdd-coach"
 # ~ refreshed plugin list in README.md
 ```
 
 ## See also
 
-* [`agkit add`](add.md) · [`agkit bump`](bump.md) · [`agkit validate`](validate.md)
+* [`agmk add`](add.md) · [`agmk bump`](bump.md) · [`agmk validate`](validate.md)
 * Reference: [marketplace.json](../reference/marketplace-json.md)

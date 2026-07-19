@@ -2,14 +2,14 @@
 description: Version a local plugin from its commits and sync everything downstream.
 ---
 
-# agkit bump
+# agmk bump
 
 Bump a **local** plugin's version — automatically from conventional commits, or
 to an explicit level — then propagate the change to the catalog, docs, and any
 built registries.
 
 ```bash
-agkit bump [plugin] [level] [options]
+agmk bump [plugin] [level] [options]
 ```
 
 ## Arguments
@@ -28,7 +28,7 @@ agkit bump [plugin] [level] [options]
 
 ## How `auto` chooses a level
 
-agkit inspects the commits that **touch the plugin's directory**, made **since
+agmk inspects the commits that **touch the plugin's directory**, made **since
 its last `<plugin>@x.y.z` tag**, and applies conventional-commit rules:
 
 | Commits contain | Level | Example |
@@ -56,19 +56,19 @@ bump measures from.
 ## Examples
 
 ```bash
-agkit bump tdd-coach --dry-run     # preview the auto level and version
-agkit bump tdd-coach               # bump + changelog + sync
-agkit bump tdd-coach minor         # force a minor bump
-agkit bump tdd-coach --tag         # bump, then commit + tag the release
+agmk bump tdd-coach --dry-run     # preview the auto level and version
+agmk bump tdd-coach               # bump + changelog + sync
+agmk bump tdd-coach minor         # force a minor bump
+agmk bump tdd-coach --tag         # bump, then commit + tag the release
 ```
 
 ## Notes
 
 * Versions are **per plugin** — separate manifest versions, changelogs, and tags.
 * You **cannot** bump a referenced remote plugin; its version is owned upstream.
-  Re-pin it instead: `agkit add <spec> <name> --ref <tag>`.
+  Re-pin it instead: `agmk add <spec> <name> --ref <tag>`.
 
 ## See also
 
 * Guide: [Update a plugin & bump its version](../guides/update-a-plugin.md)
-* [`agkit sync`](sync.md)
+* [`agmk sync`](sync.md)

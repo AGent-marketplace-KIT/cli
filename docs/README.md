@@ -6,17 +6,17 @@ description: >-
 
 # Introduction
 
-<figure><img src=".gitbook/assets/agkit.svg" alt="agkit — the isometric monolith logo" width="150"><figcaption></figcaption></figure>
+<figure><img src=".gitbook/assets/agmk.svg" alt="agmk — the isometric monolith logo" width="150"><figcaption></figcaption></figure>
 
-**agkit** — *AGent marketplace KIT* — is a command-line tool that scaffolds and
+**agmk** — *AGent Marketplace Kit* — is a command-line tool that scaffolds and
 maintains **plugin marketplaces** for AI coding agents. You keep **one canonical
-catalog**, agkit derives everything else from it, and you distribute the whole
+catalog**, agmk derives everything else from it, and you distribute the whole
 thing with a plain `git push` to **any** forge — GitHub, GitLab, Bitbucket,
 Gitea, or a self-hosted server.
 
-[![npm version](https://img.shields.io/npm/v/agkit?color=6366f1&logo=npm&logoColor=white&label=agkit)](https://www.npmjs.com/package/agkit)
-[![npm downloads](https://img.shields.io/npm/dm/agkit?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agkit)
-[![Node.js](https://img.shields.io/node/v/agkit?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
+[![npm version](https://img.shields.io/npm/v/agmk?color=6366f1&logo=npm&logoColor=white&label=agmk)](https://www.npmjs.com/package/agmk)
+[![npm downloads](https://img.shields.io/npm/dm/agmk?color=a855f7&logo=npm&logoColor=white)](https://www.npmjs.com/package/agmk)
+[![Node.js](https://img.shields.io/node/v/agmk?color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ec4899.svg)](https://github.com/AGent-marketplace-KIT/cli/blob/main/LICENSE)
 
 🌐 **Website:** [agent-marketplace-kit.github.io](https://agent-marketplace-kit.github.io/) ·
@@ -26,7 +26,7 @@ Think of it as **`ng` for Angular, but for agent plugin marketplaces**: `init`
 gives you a push-ready repository, and `add` / `build` / `sync` / `bump` /
 `validate` cover the whole life of the project afterwards.
 
-> agkit is an unofficial community tool, not affiliated with Anthropic, GitHub,
+> agmk is an unofficial community tool, not affiliated with Anthropic, GitHub,
 > OpenAI, or Cursor.
 
 ## What it does
@@ -47,7 +47,7 @@ gives you a push-ready repository, and `add` / `build` / `sync` / `bump` /
 ## How the pieces fit
 
 ```
-agkit init · add · bump · sync
+agmk init · add · bump · sync
         │
         ▼
 .claude-plugin/marketplace.json   ← the canonical catalog
@@ -55,7 +55,7 @@ agkit init · add · bump · sync
         │
         ├─ read as-is ─────────────►  Claude Code · GitHub Copilot   (native)
         │
-        └─ agkit build ────────────►  OpenAI Codex · Cursor          (generated registry)
+        └─ agmk build ────────────►  OpenAI Codex · Cursor          (generated registry)
                                           │
                                           ▼
                                     git push → any forge → consumers install
@@ -64,7 +64,7 @@ agkit init · add · bump · sync
 * **Native agents** (Claude Code, GitHub Copilot) read the catalog directly —
   push the repo and it installs.
 * **Generated-registry agents** (Codex, Cursor) install from their own committed
-  registry, which `agkit build` derives from the same catalog.
+  registry, which `agmk build` derives from the same catalog.
 
 ## Where to go next
 

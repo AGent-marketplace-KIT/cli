@@ -104,14 +104,14 @@ function teamSource(remote: RemoteInfo | undefined): string {
 /**
  * Scaffold a standalone plugin (a directory with `.claude-plugin/plugin.json`
  * and its content) without a surrounding marketplace. The result is its own
- * git repo, ready to be referenced from any marketplace with `agkit add`.
+ * git repo, ready to be referenced from any marketplace with `agmk add`.
  */
 async function initPlugin(
   targetDir: string,
   templateSpec: string | boolean,
   opts: InitOptions,
 ): Promise<void> {
-  p.intro(banner("agkit init --plugin"));
+  p.intro(banner("agmk init --plugin"));
 
   const defaultName = path
     .basename(targetDir)
@@ -247,9 +247,9 @@ async function initPlugin(
       "",
       "Distribute it either way:",
       "  • Push this folder to its own git repo, then reference it from a",
-      `    marketplace:  agkit add <owner/repo> ${name}`,
+      `    marketplace:  agmk add <owner/repo> ${name}`,
       "  • Or drop it into an existing marketplace's plugins/ and run:",
-      "    agkit sync",
+      "    agmk sync",
     ].join("\n"),
     `Next steps  (cd ${rel})`,
   );
@@ -267,7 +267,7 @@ export async function initCommand(
     return initPlugin(targetDir, opts.plugin, opts);
   }
 
-  p.intro(banner("agkit init"));
+  p.intro(banner("agmk init"));
 
   const defaultName = path
     .basename(targetDir)
@@ -500,8 +500,8 @@ export async function initCommand(
       remote
         ? `git remote add origin ${remote.httpsUrl}  # if not already set`
         : "git remote add origin <your-git-url>",
-      "agkit add skill my-first-skill",
-      "agkit validate",
+      "agmk add skill my-first-skill",
+      "agmk validate",
       "git add -A && git commit -m 'feat: initial marketplace'",
       "git push -u origin main",
       "",
@@ -521,7 +521,7 @@ export async function initCommand(
     p.log.warn(
       `Recorded tier 2/3 target(s) in metadata.targets: ${needBuild.map((id) => getAdapter(id)?.label).join(", ")}.\n` +
         "These are NOT installable from the Claude catalog alone — they need generated per-agent artifacts. " +
-        "agkit records the intent and documents it; artifact generation (`agkit build --target …`) is not implemented yet. " +
+        "agmk records the intent and documents it; artifact generation (`agmk build --target …`) is not implemented yet. " +
         "See README install notes.",
     );
   }

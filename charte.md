@@ -1,22 +1,22 @@
-# Charte Graphique — agkit (v3.0)
+# Charte Graphique — agmk (v3.0)
 
-Bienvenue dans la charte graphique officielle d'**agkit**. Ce document regroupe les directives fondamentales, les codes couleurs et les règles d'utilisation de l'identité visuelle de ton projet.
+Bienvenue dans la charte graphique officielle d'**agmk**. Ce document regroupe les directives fondamentales, les codes couleurs et les règles d'utilisation de l'identité visuelle de ton projet.
 
 ---
 
 ## 1. Vision & Métaphore Conceptuelle
 
-Le logo d'**agkit** repose sur le concept du **Monolithe Modulaire** (ou la *CLI Box*). Il a été pensé pour s'adresser directement aux développeurs à travers une double lecture chirurgicale et épurée :
+Le logo d'**agmk** repose sur le concept du **Monolithe Modulaire** (ou la *CLI Box*). Il a été pensé pour s'adresser directement aux développeurs à travers une double lecture chirurgicale et épurée :
 
 1. **La Boîte / Le Kit (Perspective Isométrique) :** Le cube 3D symbolise le "Kit", la structure d'accueil et le packaging logiciel. Il évoque l'aspect ordonné d'une marketplace de plugins, de MCP ou de hooks qu'on livre clés en main.
 2. **Le Terminal Intégré (Chevron & Curseur) :** Les arrêtes intérieures et de construction ne sont pas juste décoratives. Elles dessinent un chevron géant de terminal (`>`) sur la face supérieure et gauche, et le curseur clignotant (`_`) sur la face droite.
-3. **L'Encoche de Connexion (Le "Hook") :** Une fine encoche contrastée sur l'arête inférieure droite symbolise la capacité d'extension d'**agkit** — l'endroit exact où viennent se clipser tes modules de coding agents.
+3. **L'Encoche de Connexion (Le "Hook") :** Une fine encoche contrastée sur l'arête inférieure droite symbolise la capacité d'extension d'**agmk** — l'endroit exact où viennent se clipser tes modules de coding agents.
 
 ---
 
 ## 2. Code Couleurs (Palette Officielle)
 
-La palette d'**agkit** mêle l'univers sombre et rigoureux des terminaux de commande avec les accents électriques et futuristes de l'Intelligence Artificielle.
+La palette d'**agmk** mêle l'univers sombre et rigoureux des terminaux de commande avec les accents électriques et futuristes de l'Intelligence Artificielle.
 
 | Rôle | Nom de la Teinte | Code Hexadécimal | Usage Conseillé |
 | :--- | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ Pour accompagner le logo sur ton site web, tes documentations ou tes supports, p
 
 * **Titres & Identité :** **Inter** ou **Geist Sans** (en *Bold* ou *Black* pour un rendu très technologique et affirmé).
 * **Corps de texte :** **Inter** ou **SF Pro Display** (pour une lisibilité optimale sur écran).
-* **Code & Terminal :** **Geist Mono** ou **JetBrains Mono** (les polices de choix pour afficher les commandes CLI d'**agkit**).
+* **Code & Terminal :** **Geist Mono** ou **JetBrains Mono** (les polices de choix pour afficher les commandes CLI d'**agmk**).
 
 ---
 
@@ -52,4 +52,4 @@ Pour accompagner le logo sur ton site web, tes documentations ou tes supports, p
 
 ---
 
-*Développé avec passion pour l'écosystème d'agents d'**agkit**.*
+*Développé avec passion pour l'écosystème d'agents d'**agmk**.*

@@ -10,7 +10,7 @@ import { PLUGINS_END, PLUGINS_START, renderAgentsPluginList } from "./docs.js";
  *  - Tier 3 (transform): needs per-plugin transformed file trees. → Gemini/
  *    Antigravity, OpenCode, Windsurf, Kiro.
  *
- * `agkit init` fully wires Tier 1. For Tier 2/3 it records the target in
+ * `agmk init` fully wires Tier 1. For Tier 2/3 it records the target in
  * `metadata.targets` and emits docs, but defers artifact GENERATION to a
  * dedicated build step, because those registries must be kept fresh by every
  * lifecycle command (add/sync/bump) — an ongoing build concern, not an init one.
@@ -72,7 +72,7 @@ const codex: AgentAdapter = {
   tier: 2,
   install: (arg) => ({
     lines: [`codex marketplace add ${arg}`],
-    note: "Requires a Codex registry (.agents/plugins/marketplace.json). Generate it with `agkit build --target codex` (planned); the Claude catalog alone is not read by Codex.",
+    note: "Requires a Codex registry (.agents/plugins/marketplace.json). Generate it with `agmk build --target codex` (planned); the Claude catalog alone is not read by Codex.",
   }),
 };
 
@@ -84,7 +84,7 @@ const cursor: AgentAdapter = {
     lines: [
       "# add the marketplace in Cursor, then: /plugin install <plugin-name>",
     ],
-    note: "Requires a committed Cursor registry (.cursor-plugin/). Generate it with `agkit build --target cursor` (planned).",
+    note: "Requires a committed Cursor registry (.cursor-plugin/). Generate it with `agmk build --target cursor` (planned).",
   }),
 };
 
@@ -94,7 +94,7 @@ const gemini: AgentAdapter = {
   tier: 3,
   install: () => ({
     lines: ["gemini extensions install ."],
-    note: "Needs a transformed tree (gemini-extension.json + GEMINI.md) via `agkit build --target gemini` (planned). Note: Gemini CLI is being retired (2026-06-18) in favour of Antigravity CLI (`agy`).",
+    note: "Needs a transformed tree (gemini-extension.json + GEMINI.md) via `agmk build --target gemini` (planned). Note: Gemini CLI is being retired (2026-06-18) in favour of Antigravity CLI (`agy`).",
   }),
 };
 
@@ -104,7 +104,7 @@ const opencode: AgentAdapter = {
   tier: 3,
   install: () => ({
     lines: ["# clone the repo, then generate the OpenCode tree (.opencode/)"],
-    note: "Needs a transformed tree via `agkit build --target opencode` (planned). OpenCode reads AGENTS.md natively for context.",
+    note: "Needs a transformed tree via `agmk build --target opencode` (planned). OpenCode reads AGENTS.md natively for context.",
   }),
 };
 
@@ -117,7 +117,7 @@ const windsurf: AgentAdapter = {
       "# clone the repo, then generate the Windsurf tree (.windsurf/)",
       "# workflows are then invoked in Cascade as /<workflow-name>",
     ],
-    note: "Needs a transformed tree via `agkit build --target windsurf` (planned). Windsurf has no marketplace: Cascade reads `.windsurf/rules/*.md` and `.windsurf/workflows/*.md`, so skills/commands map to those directories.",
+    note: "Needs a transformed tree via `agmk build --target windsurf` (planned). Windsurf has no marketplace: Cascade reads `.windsurf/rules/*.md` and `.windsurf/workflows/*.md`, so skills/commands map to those directories.",
   }),
 };
 
@@ -127,7 +127,7 @@ const kiro: AgentAdapter = {
   tier: 3,
   install: () => ({
     lines: ["# install the generated root artifact (POWER.md, .kiro/)"],
-    note: "Needs a transformed tree via `agkit build --target kiro` (planned).",
+    note: "Needs a transformed tree via `agmk build --target kiro` (planned).",
   }),
 };
 
@@ -223,7 +223,7 @@ export function renderAgentsMd(
 
 ${description}
 
-This repository is a plugin marketplace managed with [agkit](https://www.npmjs.com/package/agkit).
+This repository is a plugin marketplace managed with [agmk](https://www.npmjs.com/package/agmk).
 The catalog lives in \`.claude-plugin/marketplace.json\`; each plugin lives under \`plugins/<name>/\`.
 
 Target agents: ${labels}.
@@ -237,7 +237,7 @@ ${PLUGINS_END}
 ## For agents working in this repo
 
 - Plugins are self-contained under \`plugins/<name>/\` with a \`.claude-plugin/plugin.json\` manifest and \`skills/\`, \`commands/\`, \`agents/\`, \`hooks/\` as needed.
-- After changing a plugin, run \`agkit sync\` to reconcile the catalog and \`agkit validate\` before committing.
-- Version a plugin with \`agkit bump <plugin>\` (conventional-commit aware).
+- After changing a plugin, run \`agmk sync\` to reconcile the catalog and \`agmk validate\` before committing.
+- Version a plugin with \`agmk bump <plugin>\` (conventional-commit aware).
 `;
 }

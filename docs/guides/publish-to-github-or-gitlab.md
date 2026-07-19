@@ -4,7 +4,7 @@ description: Push your marketplace to any forge and let consumers install from i
 
 # Publish to GitHub or GitLab
 
-agkit is **forge-agnostic**: a marketplace is a normal git repository, so
+agmk is **forge-agnostic**: a marketplace is a normal git repository, so
 "publishing" is just `git push`. This guide covers GitHub and GitLab; the same
 steps work for Bitbucket, Gitea, or a self-hosted server.
 
@@ -35,7 +35,7 @@ git remote add origin https://gitlab.com/ada/my-marketplace.git
 ```
 
 {% hint style="info" %}
-If you passed `--repo <url>` to `agkit init`, the generated README and
+If you passed `--repo <url>` to `agmk init`, the generated README and
 team-settings already use your real `owner/repo` (GitHub) or git URL (any other
 forge). Otherwise regenerate them after setting the remote — see
 [Keeping install docs correct](#keeping-install-docs-correct) below.
@@ -46,14 +46,14 @@ forge). Otherwise regenerate them after setting the remote — see
 Always gate before you push:
 
 ```bash
-agkit validate
+agmk validate
 ```
 
 If your marketplace targets **Codex** or **Cursor**, generate (or refresh) their
 committed registries and commit them so consumers can install:
 
 ```bash
-agkit build            # writes .agents/plugins/ (Codex) and/or .cursor-plugin/ (Cursor)
+agmk build            # writes .agents/plugins/ (Codex) and/or .cursor-plugin/ (Cursor)
 ```
 
 Native agents (Claude Code, GitHub Copilot) need no build step.
@@ -109,8 +109,8 @@ The workflow `init` generated runs on every push:
 * **GitHub** — `.github/workflows/validate.yml`
 * **GitLab** — `.gitlab-ci.yml`
 
-Both run `agkit validate`, and — when you have tier-2 targets —
-`agkit build --check`, which fails the pipeline if a committed Codex/Cursor
+Both run `agmk validate`, and — when you have tier-2 targets —
+`agmk build --check`, which fails the pipeline if a committed Codex/Cursor
 registry is out of date. This guarantees the registries you push always match the
 catalog.
 
@@ -118,10 +118,10 @@ catalog.
 
 The install snippets in your **generated README** derive from the git remote.
 If you set or change the remote after `init`, refresh the docs so they show the
-real `owner/repo` instead of placeholders — re-run `agkit init` into a scratch
+real `owner/repo` instead of placeholders — re-run `agmk init` into a scratch
 dir to see the intended output, or simply edit the README header. The
-auto-maintained **plugin table** (between the `agkit:plugins` markers) always
-stays correct via `agkit sync`.
+auto-maintained **plugin table** (between the `agmk:plugins` markers) always
+stays correct via `agmk sync`.
 
 ## Next
 

@@ -4,7 +4,7 @@ description: The catalog, plugins, sources, and agent tiers — the model behind
 
 # Core concepts
 
-A few ideas explain everything agkit does. Read this once and the commands stop
+A few ideas explain everything agmk does. Read this once and the commands stop
 being magic.
 
 ## The canonical catalog
@@ -31,15 +31,15 @@ derived files — see [marketplace.json](../reference/marketplace-json.md).
 ## Plugins: local vs. remote
 
 A catalog entry's **`source`** decides where the plugin's files live. This is the
-single most important distinction in agkit.
+single most important distinction in agmk.
 
 | | **Local plugin** | **Remote (referenced) plugin** |
 | :--- | :--- | :--- |
 | Files | committed inside your repo under `plugins/<name>/` | stay in **their own repo**, nothing is copied |
 | `source` | a relative string, e.g. `"./plugins/tdd-coach"` | an object, e.g. `{ "source": "github", "repo": "acme/deploy" }` |
 | Fetched | it is already there | by the agent, at install time |
-| Created with | `agkit add skill …` / `agkit add ./tpl …` | `agkit add acme/deploy …` |
-| Versioned with | `agkit bump` (you own it) | upstream owns the version |
+| Created with | `agmk add skill …` / `agmk add ./tpl …` | `agmk add acme/deploy …` |
+| Versioned with | `agmk bump` (you own it) | upstream owns the version |
 
 A **remote git source is referenced by default** — no clone, no copy. Add
 `--vendor` only when you want the upstream files copied into your repo (it then
@@ -48,7 +48,7 @@ and [Add a remote plugin](../guides/add-a-remote-plugin.md).
 
 ## Templates
 
-When you scaffold a **local** plugin you start from a *template*. agkit ships
+When you scaffold a **local** plugin you start from a *template*. agmk ships
 five built-ins:
 
 | Template | What the plugin exposes |
@@ -66,17 +66,17 @@ template**. Any directory with a `.claude-plugin/plugin.json` (or a
 
 ## Target agents and tiers
 
-`agkit init --agents <list>` records which agents you serve. Agents fall into
+`agmk init --agents <list>` records which agents you serve. Agents fall into
 tiers by how much structure they need:
 
-| Tier | Agents | How agkit serves them |
+| Tier | Agents | How agmk serves them |
 | :--- | :--- | :--- |
 | **1 · Native** | Claude Code, GitHub Copilot | read `marketplace.json` as-is — nothing to generate |
-| **2 · Generated** | OpenAI Codex, Cursor | `agkit build` writes a committed registry derived from the catalog |
+| **2 · Generated** | OpenAI Codex, Cursor | `agmk build` writes a committed registry derived from the catalog |
 | **3 · Transform** | Gemini, OpenCode, Kiro | recorded as intent; artifact generation is planned, not yet buildable |
 
 The default is `claude-code,copilot` (both tier 1). Tier-2 targets need one
-`agkit build`; after that `add` / `bump` / `sync` keep the registry fresh
+`agmk build`; after that `add` / `bump` / `sync` keep the registry fresh
 automatically. See [Target agents](../reference/target-agents.md).
 
 ## The lifecycle commands, at a glance
@@ -101,13 +101,13 @@ Every command has its own page in the [Command reference](../commands/README.md)
 
 ## Generated docs never drift
 
-agkit maintains a few human-facing artifacts from the catalog so they stay
+agmk maintains a few human-facing artifacts from the catalog so they stay
 correct:
 
 * the **plugin table in `README.md`** and the **plugin list in `AGENTS.md`** are
-  regenerated between `<!-- agkit:plugins:start -->` / `<!-- agkit:plugins:end -->`
+  regenerated between `<!-- agmk:plugins:start -->` / `<!-- agmk:plugins:end -->`
   markers on every mutating command;
-* each plugin's **`CHANGELOG.md`** gets a dated entry from `agkit bump`.
+* each plugin's **`CHANGELOG.md`** gets a dated entry from `agmk bump`.
 
-Edit the catalog or the per-plugin manifests (or run `agkit sync`) and the docs
+Edit the catalog or the per-plugin manifests (or run `agmk sync`) and the docs
 follow.

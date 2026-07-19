@@ -1,5 +1,5 @@
 {
-  "name": "agkit",
+  "name": "agmk",
   "version": "0.9.2",
   "description": "Scaffold and manage plugin marketplaces for AI coding agents — Claude Code, GitHub Copilot, OpenAI Codex and Cursor — from one canonical catalog, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, build per-agent registries, sync, validate, bump.",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "bugs": "https://github.com/AGent-marketplace-KIT/cli/issues",
   "type": "module",
   "bin": {
-    "agkit": "./dist/index.js"
+    "agmk": "./dist/index.js"
   },
   "files": [
     "dist",

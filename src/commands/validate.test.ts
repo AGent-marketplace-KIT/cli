@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function newMarketplace(plugins: PluginEntry[] = []): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agkit-validate-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-validate-"));
   tmpDirs.push(root);
   writeMarketplace(root, {
     name: "test-market",

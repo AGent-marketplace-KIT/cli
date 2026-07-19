@@ -22,7 +22,7 @@ export interface SyncOptions {
 }
 
 /**
- * Re-inject the plugin list between agkit markers in a doc file, if present.
+ * Re-inject the plugin list between agmk markers in a doc file, if present.
  * No-op when the file or the markers are missing.
  */
 function refreshMarkedDoc(
@@ -54,7 +54,7 @@ function refreshMarkedDoc(
  * - Updates version/description/author drifted from the manifest
  * - Warns about catalog entries whose local source no longer exists
  *   (remote sources — github/url/git-subdir/npm — are left untouched)
- * - Regenerates the plugin table in README.md between agkit markers
+ * - Regenerates the plugin table in README.md between agmk markers
  */
 export async function syncCommand(
   startDir: string,
@@ -63,7 +63,7 @@ export async function syncCommand(
   const root = findMarketplaceRoot(startDir);
   if (!root) {
     p.log.error(
-      "No .claude-plugin/marketplace.json found. Run `agkit init` first.",
+      "No .claude-plugin/marketplace.json found. Run `agmk init` first.",
     );
     process.exitCode = 1;
     return;
@@ -125,7 +125,7 @@ export async function syncCommand(
   for (const id of refreshed)
     changes.push(`~ refreshed ${id} tier-2 artifacts`);
 
-  // Auto-maintained plugin lists between agkit markers.
+  // Auto-maintained plugin lists between agmk markers.
   refreshMarkedDoc(
     root,
     "README.md",

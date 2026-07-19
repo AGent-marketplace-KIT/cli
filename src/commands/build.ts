@@ -67,7 +67,7 @@ export async function buildCommand(
   const root = findMarketplaceRoot(startDir);
   if (!root) {
     p.log.error(
-      "No .claude-plugin/marketplace.json found. Run `agkit init` first.",
+      "No .claude-plugin/marketplace.json found. Run `agmk init` first.",
     );
     process.exitCode = 1;
     return;
@@ -83,7 +83,7 @@ export async function buildCommand(
   if (ids.length === 0) {
     if (!opts.quiet) {
       p.log.info(
-        "No tier-2 targets to build. Add one with `agkit init --agents …` (codex, cursor) or pass `--target codex,cursor`.",
+        "No tier-2 targets to build. Add one with `agmk init --agents …` (codex, cursor) or pass `--target codex,cursor`.",
       );
     }
     return;
@@ -107,7 +107,7 @@ export async function buildCommand(
     if (drift.length > 0) {
       p.log.error(
         `Tier-2 artifacts out of date (${ids.join(", ")}):\n  ${drift.join("\n  ")}\n` +
-          "Run `agkit build` to regenerate.",
+          "Run `agmk build` to regenerate.",
       );
       process.exitCode = 1;
     } else if (!opts.quiet) {
@@ -137,7 +137,7 @@ export async function buildCommand(
 
 /**
  * Refresh only the tier-2 targets whose root registry already exists on disk.
- * Called by `sync` so that, once a user has opted into a target via `agkit build`,
+ * Called by `sync` so that, once a user has opted into a target via `agmk build`,
  * the generated registries never drift as plugins are added or bumped.
  */
 export function refreshBuiltTargets(root: string, mp: Marketplace): string[] {

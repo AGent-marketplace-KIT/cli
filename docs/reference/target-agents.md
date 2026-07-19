@@ -1,10 +1,10 @@
 ---
-description: The agents agkit can serve, their tiers, and how consumers install.
+description: The agents agmk can serve, their tiers, and how consumers install.
 ---
 
 # Target agents
 
-`agkit init --agents <list>` records which agents a marketplace serves in
+`agmk init --agents <list>` records which agents a marketplace serves in
 `metadata.targets`. Agents are grouped into **tiers** by how much structure they
 need beyond the canonical catalog.
 
@@ -13,11 +13,11 @@ need beyond the canonical catalog.
 | Tier | Meaning | Agents |
 | :--- | :--- | :--- |
 | **1 · Native** | Reads `.claude-plugin/marketplace.json` as-is. No generated artifacts. | Claude Code, GitHub Copilot |
-| **2 · Generated** | Needs a committed registry pointing at the shared `plugins/`. Built by [`agkit build`](../commands/build.md). | OpenAI Codex, Cursor |
+| **2 · Generated** | Needs a committed registry pointing at the shared `plugins/`. Built by [`agmk build`](../commands/build.md). | OpenAI Codex, Cursor |
 | **3 · Transform** | Needs per-plugin transformed trees. Recorded as intent; generation is planned, not yet buildable. | Gemini, OpenCode, Windsurf, Kiro |
 
 `init` fully wires **tier 1**. For **tier 2**, it records the target and you run
-`agkit build` once; afterwards `add` / `bump` / `sync` refresh the registry
+`agmk build` once; afterwards `add` / `bump` / `sync` refresh the registry
 automatically. **Tier 3** targets are recorded and documented, but no artifacts
 are generated yet.
 
@@ -53,7 +53,7 @@ works everywhere.
 Claude catalog) plus per-plugin `.cursor-plugin/plugin.json` mirrors.
 
 Commit these generated files so consumers can install. Details:
-[`agkit build`](../commands/build.md).
+[`agmk build`](../commands/build.md).
 
 ## Team auto-install
 
@@ -70,7 +70,7 @@ See [Publish → Team auto-install](../guides/publish-to-github-or-gitlab.md#tea
 
 ## Changing targets later
 
-Edit `metadata.targets` in `marketplace.json`, then run `agkit sync` (and
-`agkit build` if you added a tier-2 target). Removing a tier-2 target leaves its
+Edit `metadata.targets` in `marketplace.json`, then run `agmk sync` (and
+`agmk build` if you added a tier-2 target). Removing a tier-2 target leaves its
 already-generated files in place — delete them by hand if you no longer want
 them.
