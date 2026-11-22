@@ -2,23 +2,28 @@ import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
 import {
+  hasAgentPluginsManifest,
+  rootManifestPath,
+} from "../lib/agent-plugins.js";
+import {
+  BUILD_GENERATORS,
+  BUILD_ROOT_REGISTRY,
   type BuildContext,
+  type BuildEntry,
   type GeneratedFile,
-  isTier2Buildable,
-  TIER2_GENERATORS,
-  TIER2_ROOT_REGISTRY,
+  isBuildable,
 } from "../lib/build-targets.js";
 import { type AgmkConfig, readConfig } from "../lib/config.js";
-import { writeFileIfChanged } from "../lib/fsutils.js";
+import { readJson, writeFileIfChanged } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
-  isPluginError,
-  type LocalPlugin,
-  type LocalPluginError,
   type Marketplace,
+  type PluginEntry,
+  type PluginManifest,
   readMarketplace,
-  scanLocalPlugins,
+  resolveLocalPluginDir,
 } from "../lib/marketplace.js";
+import { pluginManifestPath } from "../lib/scaffold.js";
 import { indigo } from "../lib/theme.js";
 
 export interface BuildOptions {
@@ -41,48 +46,114 @@ function resolveTargets(
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)) {
-      if (isTier2Buildable(t)) ids.push(t);
+      if (isBuildable(t)) ids.push(t);
       else unknown.push(t);
     }
     return { ids, unknown };
   }
-  // Default: the tier-2 targets of the configuration (agmk.json).
-  const ids = config.targets.filter(isTier2Buildable);
+  // Default: the buildable targets of the configuration (agmk.json).
+  const ids = config.targets.filter(isBuildable);
   return { ids, unknown: [] };
 }
 
-interface ComputedFiles {
-  files: GeneratedFile[];
-  /** Plugins skipped because their manifest could not be read. */
-  errors: LocalPluginError[];
+/**
+ * The manifest a mirror is derived from: `.claude-plugin/plugin.json`, else an
+ * Agent Plugins root `plugin.json`, else just the catalog name (a plugin may
+ * have no manifest at all: Claude Code then uses its directory name).
+ */
+function readBuildManifest(dir: string, entry: PluginEntry): PluginManifest {
+  const claude = pluginManifestPath(dir);
+  if (fs.existsSync(claude)) return readJson<PluginManifest>(claude);
+  if (hasAgentPluginsManifest(dir)) {
+    const { $schema: _schema, ...rest } = readJson<PluginManifest>(
+      rootManifestPath(dir),
+    );
+    return rest as PluginManifest;
+  }
+  return { name: entry.name };
 }
 
-function computeFiles(
+/** Every catalog entry, in catalog order, with its local files when it has any. */
+export function readBuildEntries(
+  root: string,
+  mp: Marketplace,
+  config: AgmkConfig,
+): BuildEntry[] {
+  return mp.plugins.map((entry): BuildEntry => {
+    const dir = resolveLocalPluginDir(root, config, entry);
+    if (!dir) return { entry };
+    const relDir = path.relative(root, dir).split(path.sep).join("/");
+    if (!fs.existsSync(dir)) {
+      return {
+        entry,
+        relDir,
+        error: `"${entry.name}" points to missing directory ${relDir}`,
+      };
+    }
+    let manifest: PluginManifest;
+    try {
+      manifest = readBuildManifest(dir, entry);
+    } catch (err) {
+      return { entry, relDir, error: (err as Error).message };
+    }
+    const exists = (...parts: string[]) =>
+      fs.existsSync(path.join(dir, ...parts));
+    return {
+      entry,
+      relDir,
+      plugin: {
+        manifest,
+        has: {
+          skillsDir: exists("skills"),
+          claudeMcp: exists(".mcp.json"),
+          standardMcp: exists("mcp.json"),
+          claudeHooks: exists("hooks", "hooks.json"),
+          rootManifest: hasAgentPluginsManifest(dir),
+          codexMirror: exists(".codex-plugin", "plugin.json"),
+        },
+      },
+    };
+  });
+}
+
+interface ComputedBuild {
+  files: GeneratedFile[];
+  warnings: string[];
+  notices: string[];
+  /** Local plugins that could not be read. */
+  errors: string[];
+}
+
+function computeBuild(
   root: string,
   mp: Marketplace,
   config: AgmkConfig,
   ids: string[],
-): ComputedFiles {
-  const reads = scanLocalPlugins(root, config);
-  const plugins = reads.filter((r): r is LocalPlugin => !isPluginError(r));
-  const errors = reads.filter(isPluginError);
-  const ctx: BuildContext = { mp, config, plugins };
-  const files: GeneratedFile[] = [];
+): ComputedBuild {
+  const entries = readBuildEntries(root, mp, config);
+  const ctx: BuildContext = { mp, entries };
+  const out: ComputedBuild = {
+    files: [],
+    warnings: [],
+    notices: [],
+    errors: entries.flatMap((b) => (b.error ? [b.error] : [])),
+  };
   for (const id of ids) {
-    const gen = TIER2_GENERATORS[id];
-    if (gen) files.push(...gen(ctx));
+    const gen = BUILD_GENERATORS[id];
+    if (!gen) continue;
+    const result = gen(ctx);
+    out.files.push(...result.files);
+    out.warnings.push(...result.warnings);
+    out.notices.push(...result.notices);
   }
-  return { files, errors };
+  return out;
 }
 
-function reportErrors(errors: LocalPluginError[]): void {
-  if (errors.length === 0) return;
-  p.log.error(
-    `${errors.length} plugin(s) skipped, manifest unreadable:\n  ${errors.map((e) => `✗ ${e.dirName}: ${e.error}`).join("\n  ")}`,
-  );
-  process.exitCode = 1;
-}
-
+/**
+ * Generate (or, with --check, verify) the registries of the agents that do not
+ * read the Claude catalog as is. They are derived from the catalog entries, in
+ * catalog order, so remote plugins are included too.
+ */
 export async function buildCommand(
   startDir: string,
   opts: BuildOptions = {},
@@ -101,20 +172,33 @@ export async function buildCommand(
 
   if (unknown.length > 0) {
     p.log.warn(
-      `Not tier-2 buildable (ignored): ${unknown.join(", ")}. Buildable: ${Object.keys(TIER2_GENERATORS).join(", ")}.`,
+      `Not buildable (ignored): ${unknown.join(", ")}. Buildable: ${Object.keys(BUILD_GENERATORS).join(", ")}.`,
     );
   }
   if (ids.length === 0) {
     if (!opts.quiet) {
       p.log.info(
-        "No tier-2 targets to build. Add one with `agmk init --agents …` (codex, cursor) or pass `--target codex,cursor`.",
+        "No registry to build. Add codex or cursor to the targets in agmk.json, or pass `--target codex,cursor`.",
       );
     }
     return;
   }
 
-  const { files, errors } = computeFiles(root, mp, config, ids);
-  reportErrors(errors);
+  const { files, warnings, notices, errors } = computeBuild(
+    root,
+    mp,
+    config,
+    ids,
+  );
+  // Never silent: every entry left out of a registry is named, on every build.
+  for (const w of warnings) p.log.warn(w);
+  for (const n of notices) p.log.info(n);
+  if (errors.length > 0) {
+    p.log.error(
+      `${errors.length} local plugin(s) could not be read (no manifest mirror generated):\n  ${errors.map((e) => `✗ ${e}`).join("\n  ")}`,
+    );
+    process.exitCode = 1;
+  }
 
   if (opts.check) {
     const drift: string[] = [];
@@ -131,29 +215,27 @@ export async function buildCommand(
     }
     if (drift.length > 0) {
       p.log.error(
-        `Tier-2 artifacts out of date (${ids.join(", ")}):\n  ${drift.join("\n  ")}\n` +
+        `Generated registries out of date (${ids.join(", ")}):\n  ${drift.join("\n  ")}\n` +
           "Run `agmk build` to regenerate.",
       );
       process.exitCode = 1;
     } else if (!opts.quiet) {
-      p.log.success(`Tier-2 artifacts up to date (${ids.join(", ")}).`);
+      p.log.success(`Generated registries up to date (${ids.join(", ")}).`);
     }
     return;
   }
 
-  // Write.
+  let written = 0;
   for (const f of files) {
-    const abs = path.join(root, f.relPath);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, f.content);
+    if (writeFileIfChanged(path.join(root, f.relPath), f.content)) written++;
   }
   if (!opts.quiet) {
     const registries = ids
-      .map((id) => TIER2_ROOT_REGISTRY[id])
+      .map((id) => BUILD_ROOT_REGISTRY[id])
       .filter(Boolean)
       .join(", ");
     p.log.success(
-      `Built ${files.length} file(s) for ${indigo(ids.join(", "))}.\n` +
+      `Built ${files.length} file(s) for ${indigo(ids.join(", "))} (${written} changed).\n` +
         `Registries: ${registries}\n` +
         "Commit the generated files so consumers can install from these agents.",
     );
@@ -161,7 +243,7 @@ export async function buildCommand(
 }
 
 /**
- * Refresh only the tier-2 targets whose root registry already exists on disk.
+ * Refresh only the targets whose root registry already exists on disk.
  * Called by `sync` so that, once a user has opted into a target via `agmk build`,
  * the generated registries never drift as plugins are added or bumped.
  */
@@ -171,12 +253,12 @@ export function refreshBuiltTargets(
 ): { ids: string[]; written: string[] } {
   const config = readConfig(root, mp);
   const built = config.targets
-    .filter(isTier2Buildable)
-    // biome-ignore lint/style/noNonNullAssertion: isTier2Buildable guarantees the registry entry exists
-    .filter((id) => fs.existsSync(path.join(root, TIER2_ROOT_REGISTRY[id]!)));
+    .filter(isBuildable)
+    // biome-ignore lint/style/noNonNullAssertion: isBuildable guarantees the registry entry exists
+    .filter((id) => fs.existsSync(path.join(root, BUILD_ROOT_REGISTRY[id]!)));
   if (built.length === 0) return { ids: [], written: [] };
-  // Unreadable manifests are reported by the caller (sync).
-  const { files } = computeFiles(root, mp, config, built);
+  // Warnings and unreadable plugins are reported by `build` and `sync`.
+  const { files } = computeBuild(root, mp, config, built);
   const written: string[] = [];
   for (const f of files) {
     const abs = path.join(root, f.relPath);

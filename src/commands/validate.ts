@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
-import { getAdapter } from "../lib/agents.js";
+import { deprecatedAgentWarning, getAdapter } from "../lib/agents.js";
+import { isBuildable } from "../lib/build-targets.js";
 import {
   type AgmkConfig,
   CONFIG_FILE,
@@ -226,14 +227,22 @@ export async function validateCommand(
     }
   }
 
-  // 4b. Target agents that need generation (recorded but not built by agmk).
+  // 4b. Targets with a generated registry, and deprecated agent ids.
   if (config) {
-    const needBuild = config.targets.filter(
-      (id) => (getAdapter(id)?.tier ?? 1) > 1,
-    );
+    for (const id of config.targets) {
+      const warning = deprecatedAgentWarning(id);
+      if (warning) findings.push({ level: "warn", message: warning });
+      else if (!getAdapter(id)) {
+        findings.push({
+          level: "warn",
+          message: `Unknown target agent "${id}" in ${CONFIG_FILE}.`,
+        });
+      }
+    }
+    const needBuild = config.targets.filter(isBuildable);
     if (needBuild.length > 0) {
       p.log.info(
-        `Targets include tier 2/3 agent(s): ${needBuild.join(", ")}. ` +
+        `Targets with a generated registry: ${needBuild.join(", ")}. ` +
           "The Claude catalog validates here; run `agmk build` to (re)generate their registries and `agmk build --check` in CI.",
       );
     }

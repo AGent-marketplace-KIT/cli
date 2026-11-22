@@ -46,7 +46,7 @@ program
   .option("--ci <ci>", "CI workflow: github | gitlab | none")
   .option(
     "--agents <list>",
-    "comma-separated target agents (e.g. claude-code,copilot,codex)",
+    "comma-separated target agents: claude-code, copilot, codex, cursor, vscode, kiro, antigravity, opencode, windsurf",
   )
   .option(
     "--plugin [template]",
@@ -133,11 +133,11 @@ program
 program
   .command("build")
   .description(
-    "Generate tier-2 agent artifacts (codex, cursor) from the catalog",
+    "Generate the registries of agents that need one (codex, cursor) from the catalog",
   )
   .option(
     "--target <list>",
-    "comma-separated tier-2 targets (default: the tier-2 targets of agmk.json)",
+    "comma-separated targets to build: codex, cursor (default: those listed in agmk.json)",
   )
   .option(
     "--check",

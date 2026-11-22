@@ -7,7 +7,14 @@
 - **Full list of reserved marketplace names** (30 names, the `claudeai-` prefix, and variants: case, trailing period, any symbol but `_` in place of `-`, so `claude.code.plugins` or `GitHub` are refused). Plugin and marketplace names are limited to 64 characters.
 - **Email validation** (B12): `init --email`, the interactive prompt and `agmk validate` (error) apply the rule Copilot uses for `owner.email`; it rejects the whole marketplace otherwise. A plugin's `author.email` gets a warning.
 
+- **Agent tiers updated.** Codex moves to tier 1 (it reads `.claude-plugin/marketplace.json`; install with `codex plugin marketplace add`). Cursor stays tier 2 (Team Marketplace or `~/.cursor/plugins/local`, registry from `agmk build`). New tier 3 for Agent Plugins clients — `vscode`, `kiro`, `antigravity` — which install portable plugins. OpenCode and Windsurf are tier 4 (intent only). `gemini` is a deprecated alias of `antigravity` (Gemini CLI no longer responds for personal accounts since 2026-06-18).
+
 ### Changed
+- **`agmk build` now builds from the catalog, not from the folders on disk** (B7). The Codex registry lists every catalog entry in catalog order — remote `github` sources are converted to `url` sources Codex supports, `url`/`git-subdir`/`npm` are kept — so Codex, which reads `.agents/plugins/marketplace.json` first, no longer loses the remote plugins. The Cursor registry lists the local plugins and names, on every build, each remote entry it leaves out. A plugin folder that is not in the catalog is no longer built (`sync` adds it).
+- **Filtered manifest mirrors** (B9, B14). `.cursor-plugin/plugin.json` and `.codex-plugin/plugin.json` keep only the fields each client knows (no more `userConfig`, `lspServers`, `channels`…). The Cursor mirror points at `.mcp.json` when the plugin has no `mcp.json`; the Codex mirror points at `skills/` and `.mcp.json`. Plugins with an Agent Plugins root `plugin.json` get no Codex mirror (an existing one is kept and reported as no longer needed).
+- **Hooks and Cursor** (B10): a plugin with Claude-format hooks is reported on every Cursor build (different events and structure; not translated).
+- `init` no longer says that artifact generation is not implemented: it lists the targets `agmk build` generates a registry for.
+- **Migration:** after upgrading, `agmk build --check` reports the registries built by 0.10 as stale (remote entries added, mirror fields filtered). This is expected: run `agmk build` (or `agmk repair --apply`) and commit the result.
 - `init` writes the marketplace description at the root of the catalog (`description`, where Claude Code reads it) and no longer writes `metadata.targets`; `metadata.description` is still read as a fallback.
 - `sync` no longer sorts the catalog: the existing order is kept (Codex and Copilot display it as is) and new plugins are appended at the end.
 - `sync`, `build` and `bump` only write the files whose content changes.

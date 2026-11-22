@@ -9,7 +9,9 @@ import {
   renderAgentsMd,
   renderInstallSections,
   renderTeamSections,
+  TIER_LABELS,
 } from "../lib/agents.js";
+import { isBuildable } from "../lib/build-targets.js";
 import { readConfig, readConfigFile, writeConfig } from "../lib/config.js";
 import {
   DEFAULT_PLUGIN_ROOT,
@@ -426,7 +428,7 @@ export async function initCommand(
         message: "Target coding agents (space to toggle)",
         options: AGENT_ADAPTERS.map((a) => ({
           value: a.id,
-          label: `${a.label}${a.tier === 1 ? "" : `  (tier ${a.tier}, needs generation)`}`,
+          label: `${a.label}${a.tier === 1 ? "" : `  (tier ${a.tier}: ${TIER_LABELS[a.tier]})`}`,
         })),
         initialValues: DEFAULT_AGENTS,
         required: true,
@@ -454,9 +456,12 @@ export async function initCommand(
   }
 
   // Resolve target agents.
-  const { ids: agentIds, unknown } = parseAgentList(
-    agentsRaw ?? DEFAULT_AGENTS.join(","),
-  );
+  const {
+    ids: agentIds,
+    unknown,
+    deprecated,
+  } = parseAgentList(agentsRaw ?? DEFAULT_AGENTS.join(","));
+  for (const warning of deprecated) p.log.warn(warning);
   if (unknown.length > 0) {
     p.log.warn(
       `Unknown agent(s) ignored: ${unknown.join(", ")}. Known: ${AGENT_ADAPTERS.map((a) => a.id).join(", ")}.`,
@@ -611,13 +616,24 @@ export async function initCommand(
     "Next steps",
   );
 
-  const needBuild = targets.filter((id) => (getAdapter(id)?.tier ?? 1) > 1);
-  if (needBuild.length > 0) {
+  const labels = (ids: string[]) =>
+    ids.map((id) => getAdapter(id)?.label ?? id).join(", ");
+  const buildable = targets.filter(isBuildable);
+  if (buildable.length > 0) {
+    p.log.info(
+      `Run \`agmk build\` to generate the registries for: ${labels(buildable)}.`,
+    );
+  }
+  const portable = targets.filter((id) => getAdapter(id)?.tier === 3);
+  if (portable.length > 0) {
+    p.log.info(
+      `${labels(portable)}: install the portable plugins (root plugin.json, Agent Plugins standard) from the client; plugins with commands, agents or hooks are not portable.`,
+    );
+  }
+  const intent = targets.filter((id) => getAdapter(id)?.tier === 4);
+  if (intent.length > 0) {
     p.log.warn(
-      `Recorded tier 2/3 target(s) in agmk.json: ${needBuild.map((id) => getAdapter(id)?.label).join(", ")}.\n` +
-        "These are NOT installable from the Claude catalog alone — they need generated per-agent artifacts. " +
-        "agmk records the intent and documents it; artifact generation (`agmk build --target …`) is not implemented yet. " +
-        "See README install notes.",
+      `Recorded as an intent only, agmk generates nothing for them yet: ${labels(intent)}.`,
     );
   }
   p.outro("Done ✔");
