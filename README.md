@@ -259,7 +259,7 @@ git add -A && git commit -m "feat: initial marketplace" && git push -u origin ma
 | `agmk build [--target] [--check]` | Generates the registries for **Cursor** and **Codex** from the catalog entries (remote ones included): their committed `marketplace.json` + filtered per-plugin manifest mirrors. Default targets: the buildable ones in `agmk.json`; `--target codex,cursor` overrides. `--check` fails on drift (CI). |
 | `agmk bump [plugin] [level]` | Bumps a plugin version from conventional commits scoped to its directory since the last `<plugin>@x.y.z` tag (`feat`→minor, breaking→major, else patch), or an explicit `major\|minor\|patch`. Prepends a dated entry to `plugins/<name>/CHANGELOG.md`. `--tag` commits only the files it changed, and tags; `--dry-run` previews. Catalog, README, `AGENTS.md`, Agent Plugins manifest and built registries stay in sync. |
 | `agmk sync` | Reconciles the catalog with what's on disk. Source of truth: each plugin's `.claude-plugin/plugin.json`. Adds missing entries at the end (the order is kept), fixes drift, flags orphans and unreadable manifests, regenerates the README table and the `AGENTS.md` plugin list, refreshes Agent Plugins manifests and already-built registries. |
-| `agmk validate [--strict]` | Offline checks — JSON with line/column, names (kebab-case, reserved, ≤ 64), emails, sources, manifests, Agent Plugins schemas (embedded), frontmatters, skills, hook scripts, every `repair` rule — plus `claude plugin validate` on the marketplace and each plugin when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
+| `agmk validate [--strict]` | Offline checks — JSON with line/column, names (kebab-case, reserved, ≤ 64), emails, sources, manifests, Agent Plugins 1.0 (embedded schemas and the rules beyond them), Agent Skills, frontmatters, hook scripts, every `repair` rule — plus `claude plugin validate` on the marketplace and each plugin when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
 | `agmk repair [--apply]` | Detects and fixes known problems with deterministic rules (R01–R17): invalid manifests or frontmatters written by agmk ≤ 0.10, non-executable hooks, broken CI, legacy catalog keys, drift, team settings, stale registries. Prints a plan by default; `--apply` writes the safe corrections; `--check` is the CI gate. See **[Repairing a marketplace](#-repairing-a-marketplace)**. |
 | `agmk list` | Lists available plugin templates. |
 
@@ -290,7 +290,9 @@ Every init also writes a root `AGENTS.md`, read natively by most agents for repo
 - `.claude-plugin/plugin.json` stays the **source of truth**: `sync` and `bump` refresh the root manifest from it.
 - `command`, `agent` and `hook` plugins get **no** root manifest: when one exists, Copilot loads only `skills/` and `mcp.json` and would drop their components.
 - The bundled MCP server is launched as `node ./servers/<name>.mjs` — a relative path, because Cursor does not expand `${PLUGIN_ROOT}`.
-- `agmk validate` checks both files against the Agent Plugins 1.0.0 schemas embedded in the package (never downloaded); `agmk repair --spec 1.0.0` adds them to existing portable plugins.
+- `agmk validate` checks both files against the Agent Plugins 1.0.0 schemas embedded in the package (never downloaded), plus what the schemas cannot express: one-token MCP commands, paths that stay inside the plugin, https URLs without credentials, no secrets in `headers`/`env`, `sse` flagged as optional (Codex and Antigravity do not support it), and [Agent Skills](https://agentskills.io/specification) conformance of every skill (name format, description ≤ 1 024 characters, only the Agent Skills frontmatter fields in a portable plugin — clients skip a skill that does not conform).
+- `agmk repair --spec 1.0.0` adds the files to existing portable plugins; `agmk repair --apply` generates `mcp.json` when a portable plugin's servers are only in `.mcp.json`, and `validate` reports when the two drift apart.
+- Per [agent-plugins.org](https://agent-plugins.org/compatible-clients), Agent Plugins are loaded by VS Code, Cursor, GitHub Copilot, ChatGPT & Codex, Kiro and Google Antigravity, among others.
 
 Details: [Portable plugins](https://agent-marketplace-kit.gitbook.io/agmk-docs/guides/portable-plugins).
 
@@ -447,6 +449,13 @@ node dist/index.js --help   # run the built CLI
 ```
 
 Tests live next to the code as `*.test.ts` and cover both the pure `lib/` helpers and the command layer via temp-directory fixtures; `repair` is tested against `test/fixtures/repair/` (a broken tree and its expected repair per rule, cases that must stay untouched, and a marketplace frozen from agmk 0.10.0). The Claude CLI is stubbed in `validate` tests so they stay hermetic; the end-to-end tests run `claude plugin validate` when it is installed. CI runs the gate on Node 22.x and 24.x.
+
+CI also runs an **install check** (`scripts/agent-install-check.mjs`, on every push and pull request with pinned client versions, and weekly on the latest ones): agmk creates a marketplace targeting every agent, with one plugin per template and tricky values, which must pass `validate` and `repair --check`; it is then installed for real with **Claude Code**, **GitHub Copilot CLI** and **OpenAI Codex CLI**, each in an isolated home. For Cursor, VS Code, Kiro and Antigravity, which have no headless install command, it validates what they consume: the Cursor registry, the portable plugins against the schemas published on agent-plugins.org, and the skills with the Agent Skills reference validator (`skills-ref`). Run it locally after `npm run build`:
+
+```bash
+npm install -g @anthropic-ai/claude-code @github/copilot @openai/codex && pip install skills-ref
+node scripts/agent-install-check.mjs   # skips the clients that are not installed
+```
 
 ---
 

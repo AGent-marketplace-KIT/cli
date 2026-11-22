@@ -78,13 +78,47 @@ agmk's Cursor mirror points at it when the plugin has no `mcp.json`.
 
 `agmk validate` checks the root `plugin.json` and `mcp.json` against the
 Agent Plugins **1.0.0** schemas embedded in the package (the spec forbids
-fetching a schema at load time):
+fetching a schema at load time; the CI checks the copies still match the ones
+published on agent-plugins.org):
 
 * an unsupported version (`$schema` of another release) is an error;
-* an unknown top-level field is a warning, any other schema violation an error;
-* `mcp.json` must target the same version as `plugin.json`;
+* an unknown top-level field is a warning, any other schema violation an error
+  — including a non-object value under an extension namespace; namespaces
+  should be reverse-domain (`com.example.client`);
+* `mcp.json` must target the same version as `plugin.json`, and follow the
+  rules the schema cannot express: one-token `command`, bare or `./`; paths
+  that stay in their root; absolute URLs without user information or
+  fragment, https unless the host is a loopback; unique header names; no
+  credentials in `headers` or `env`, which are visible package data;
+* the legacy `sse` transport is reported: it is optional, and Codex and
+  Antigravity do not support it;
+* `skills` must be a directory, `mcp.json` a file, and no packaged file may
+  resolve outside the plugin root;
+* skills must follow [Agent Skills](https://agentskills.io/specification):
+  name format, `description` ≤ 1 024 characters, and only the Agent Skills
+  frontmatter fields (`name`, `description`, `license`, `allowed-tools`,
+  `metadata`, `compatibility`) — a client skips a skill that does not conform,
+  so Claude Code-only fields such as `argument-hint` belong in non-portable
+  plugins;
 * a root `plugin.json` without `$schema` is a warning: Copilot and VS Code read
   it as a legacy Copilot manifest.
+
+## Keeping `.mcp.json` and `mcp.json` in step
+
+Claude Code reads `.mcp.json`; every other client reads `mcp.json`. When a
+portable plugin has only `.mcp.json`, `agmk repair --apply` generates
+`mcp.json` from it (if the conversion needs no guess). When both exist and
+`mcp.json` no longer matches what `.mcp.json` converts to, `agmk validate`
+reports it: update both by hand.
+
+## Clients
+
+Per [agent-plugins.org](https://agent-plugins.org/compatible-clients), Agent
+Plugins are loaded by VS Code, Cursor, GitHub Copilot, ChatGPT & Codex, Kiro,
+Google Antigravity and others (Hermes Agent, OpenClaw, OpenHands…). agmk's CI
+installs a generated marketplace with Claude Code, Copilot CLI and Codex CLI,
+and validates the portable plugins with the published schemas and the Agent
+Skills reference validator.
 
 ## Existing plugins
 

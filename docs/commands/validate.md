@@ -34,20 +34,41 @@ Local checks (always run):
   `author.email` too (warning); names are at most 64 characters and not
   reserved (including variants such as `claude.code.plugins`).
 
-Per local plugin, offline (no network: the Agent Plugins schemas are embedded):
+Per local plugin, offline (no network: the Agent Plugins schemas are embedded).
+These are the detections of the [`agmk repair`](repair.md) rules, which also
+name the command that fixes each problem:
 
 * a root `plugin.json` with an Agent Plugins `$schema` is validated against the
-  1.0.0 schema — an unsupported version or a violation is an error, an unknown
-  field a warning; a root `plugin.json` **without** `$schema` is a warning
-  (Copilot and VS Code read it as a legacy Copilot manifest);
-* a non-portable plugin (commands, agents, hooks…) with an Agent Plugins root
-  manifest is a warning: Copilot would not load those components;
-* `mcp.json` is validated against the 1.0.0 schema and must target the same
-  version as `plugin.json`;
+  1.0.0 schema — an unsupported version or a violation is an error; an unknown
+  top-level field or a non-object `extensions` is a warning, a non-object value
+  under an extension namespace an error, and a namespace that is not
+  reverse-domain (`com.example.client`) a warning; a root `plugin.json`
+  **without** `$schema` is a warning (Copilot and VS Code read it as a legacy
+  Copilot manifest);
+* a non-portable plugin (commands, agents, hooks, a custom `skills` path…) with
+  an Agent Plugins root manifest is a warning: Copilot would not load those
+  components;
+* `skills` must be a directory and `mcp.json` a file, and the packaged files
+  must not resolve outside the plugin root (symbolic links);
+* `mcp.json` is validated against the 1.0.0 schema, must target the same
+  version as `plugin.json`, and follows the rules the schema cannot express:
+  `command` is one token, a bare executable or a `./` path; no path leaves its
+  root; remote URLs are absolute, without user information or fragment, and
+  https unless the host is a loopback; header names are unique; no credentials
+  in `headers` (error) or `env` (warning); `sse` is reported as optional
+  (Codex and Antigravity do not support it);
+* a portable plugin whose MCP servers are only in `.mcp.json` (which Agent
+  Plugins clients do not read), or whose `mcp.json` no longer matches
+  `.mcp.json`, is reported;
 * the frontmatters of `skills/*/SKILL.md`, `agents/*.md` and `commands/*.md`
   must parse as strict YAML;
-* each skill's `name` should match its directory (warning) and its
-  `description` must be present and at most 1 024 characters;
+* skills follow the [Agent Skills](https://agentskills.io/specification)
+  specification: `name` is 1–64 lowercase letters, digits and single hyphens
+  and matches its directory, `description` is present and at most 1 024
+  characters; in a portable plugin, only the Agent Skills fields are allowed
+  (`name`, `description`, `license`, `allowed-tools`, `metadata`,
+  `compatibility`), with their types — Agent Plugins clients skip a skill that
+  does not conform;
 * scripts that `hooks/hooks.json` runs directly
   (`${CLAUDE_PLUGIN_ROOT}/…` at the start of the command) must be executable, on
   disk and in the git index.

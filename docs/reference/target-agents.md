@@ -23,6 +23,10 @@ install the portable plugins directly: plugins that contain commands, agents or
 hooks are not portable (Copilot and Agent Plugins clients only load `skills/`
 and `mcp.json` from a plugin that has a root `plugin.json`).
 
+Per [agent-plugins.org](https://agent-plugins.org/compatible-clients), Cursor,
+GitHub Copilot and Codex also load Agent Plugins, so the portable plugins agmk
+generates work there too, next to their own marketplace format.
+
 Codex is native but benefits from a build: it ignores the catalog's `github`
 sources. `agmk build --target codex` writes `.agents/plugins/marketplace.json`,
 which converts them to sources Codex supports; when that file exists, Codex
