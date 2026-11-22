@@ -259,6 +259,18 @@ describe("audit against agent-plugins.org 1.0.0", () => {
       { s: { command: "node", cwd: "${CLAUDE_PLUGIN_ROOT}/../outside" } },
       { s: { command: "${CLAUDE_PLUGIN_ROOT}/../bin/srv" } },
       { s: { command: "bin/srv" } },
+      {
+        r: {
+          url: "https://x.example.com/mcp",
+          headers: { "X Tenant": "a" },
+        },
+      },
+      {
+        r: {
+          url: "https://x.example.com/mcp",
+          headers: { "X-Tenant": "a\nX-Injected: 1" },
+        },
+      },
     ]) {
       expect(
         toAgentPluginsMcp({ mcpServers }).status,

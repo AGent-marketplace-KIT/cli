@@ -269,6 +269,22 @@ export function isSecretName(name: string): boolean {
   return SECRET_NAME_RE.test(name);
 }
 
+/** RFC 9110 field name: a token (§7.2.1 requires valid HTTP header fields). */
+const HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+/** RFC 9110 field value: no control characters other than a tab. */
+const HEADER_VALUE_BAD_RE = /[^\t\x20-\x7e\x80-\xff]/;
+
+/** Why a configured HTTP header is not a valid header field, or undefined. */
+function headerProblem(name: string, value: string): string | undefined {
+  if (!HEADER_NAME_RE.test(name)) {
+    return `header name ${JSON.stringify(name)} is not a valid HTTP field name`;
+  }
+  if (HEADER_VALUE_BAD_RE.test(value)) {
+    return `header "${name}" has a value with characters HTTP does not allow (line breaks, control characters)`;
+  }
+  return undefined;
+}
+
 /** Why a `cwd` value is not valid (§7.2.1), or undefined. */
 function cwdProblem(cwd: string): string | undefined {
   for (const prefix of ["./", `${AP_ROOT}/`, `${AP_DATA}/`]) {
@@ -593,11 +609,13 @@ export function extensionProblems(data: unknown): SchemaProblem[] {
 }
 
 /**
- * What the MCP schema cannot express (§7.2.1, §9): one-token `command`, bare
- * or `./`; paths that stay in their root; absolute http(s) URLs without user
- * information or fragment, https outside loopback hosts; unique header names;
- * no credentials in `headers` (error) or `env` (warning); no placeholder in
- * URLs and headers (never expanded); `sse` is optional for clients.
+ * What the Agent Plugins 1.0.0 MCP schema cannot express (§7.2.1, §9):
+ * one-token `command`, bare or `./`; paths that stay in their root; absolute
+ * http(s) URLs without user information or fragment, https outside loopback
+ * hosts; valid HTTP header fields with unique (case-insensitive) names; no
+ * credentials in `headers` (error) or `env` (warning); no placeholder in URLs
+ * and headers (never expanded); `sse` is optional for clients. Filesystem
+ * containment of `./` paths is checked by R13, which sees the disk.
  */
 export function checkMcpSemantics(data: unknown): SchemaProblem[] {
   const servers = (data as { mcpServers?: unknown } | undefined)?.mcpServers;
@@ -636,6 +654,8 @@ export function checkMcpSemantics(data: unknown): SchemaProblem[] {
       const headers = isStringRecord(s.headers) ? s.headers : {};
       const seen = new Set<string>();
       for (const [key, value] of Object.entries(headers)) {
+        const invalid = headerProblem(key, value);
+        if (invalid) add("error", name, invalid);
         const lower = key.toLowerCase();
         if (seen.has(lower))
           add(

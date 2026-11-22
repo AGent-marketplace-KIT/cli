@@ -49,7 +49,8 @@ export function skillFiles(
   for (const d of io.list(path.join(pluginDir, "skills"))) {
     if (!d.dir) continue;
     const file = path.join(pluginDir, "skills", d.name, "SKILL.md");
-    if (io.exists(file)) out.push([d.name, file]);
+    // A skill is a SKILL.md that is a regular file (Agent Plugins §7.1).
+    if (io.exists(file) && !io.isDirectory(file)) out.push([d.name, file]);
   }
   return out;
 }

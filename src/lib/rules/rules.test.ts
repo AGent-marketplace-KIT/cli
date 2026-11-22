@@ -144,6 +144,14 @@ describe("R11 — Agent Skills", () => {
     );
   });
 
+  it("ignores a SKILL.md that is not a regular file", () => {
+    const root = plugin(CLAUDE);
+    fs.mkdirSync(path.join(root, "plugins", "p", "skills", "s", "SKILL.md"), {
+      recursive: true,
+    });
+    expect(detect(r11, root)).toEqual([]);
+  });
+
   it("warns on a name that differs from the directory (error in a portable plugin)", () => {
     expect(
       levels(detect(r11, plugin(skill("name: other\ndescription: Does S.")))),
@@ -374,6 +382,34 @@ describe("R13 — Agent Plugins manifest", () => {
       [
         {
           $schema: AP_MCP_SCHEMA,
+          mcpServers: {
+            r: {
+              type: "streamable-http",
+              url: "https://x.example.com/mcp",
+              headers: { "X Tenant": "a" },
+            },
+          },
+        },
+        "error",
+        /not a valid HTTP field name/,
+      ],
+      [
+        {
+          $schema: AP_MCP_SCHEMA,
+          mcpServers: {
+            r: {
+              type: "streamable-http",
+              url: "https://x.example.com/mcp",
+              headers: { "X-Tenant": "a\r\nX-Injected: 1" },
+            },
+          },
+        },
+        "error",
+        /characters HTTP does not allow/,
+      ],
+      [
+        {
+          $schema: AP_MCP_SCHEMA,
           mcpServers: { r: { type: "sse", url: "https://x.example.com/sse" } },
         },
         "warn",
@@ -402,6 +438,62 @@ describe("R13 — Agent Plugins manifest", () => {
       }),
     );
     expect(loopback).toEqual([]);
+  });
+
+  it("realigns an mcp.json of another version only when its content is valid 1.0.0", () => {
+    const draft = "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json";
+    const valid = detect(
+      r13,
+      plugin({
+        ...CLAUDE,
+        "plugin.json": ROOT,
+        "mcp.json": { ...stdio({}), $schema: draft },
+      }),
+    );
+    expect(valid).toHaveLength(1);
+    expect(valid[0]?.fixable).toBe("safe");
+    expect(valid[0]?.message).toMatch(/targets Agent Plugins 1\.1\.0.*aligned/);
+    // `extensions` on a server is not in 1.0.0: changing $schema would break it.
+    const later = detect(
+      r13,
+      plugin({
+        ...CLAUDE,
+        "plugin.json": ROOT,
+        "mcp.json": {
+          $schema: draft,
+          mcpServers: {
+            s: {
+              type: "stdio",
+              command: "node",
+              extensions: { "com.example.client": {} },
+            },
+          },
+        },
+      }),
+    );
+    expect(later).toHaveLength(1);
+    expect(later[0]?.fixable).toBe("none");
+    expect(later[0]?.message).toMatch(/not valid Agent Plugins 1\.0\.0/);
+  });
+
+  it("reports a stdio command or cwd that resolves outside the plugin root", () => {
+    if (process.platform === "win32") return;
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-outside-"));
+    tmpDirs.push(outside);
+    fs.writeFileSync(path.join(outside, "server"), "#!/bin/sh\n");
+    const root = plugin({
+      ...CLAUDE,
+      "plugin.json": ROOT,
+      "mcp.json": stdio({ command: "./bin", cwd: "${PLUGIN_ROOT}/data" }),
+    });
+    fs.symlinkSync(outside, path.join(root, "plugins", "p", "bin"));
+    fs.symlinkSync(outside, path.join(root, "plugins", "p", "data"));
+    expect(messages(detect(r13, root))).toEqual([
+      expect.stringMatching(
+        /command "\.\/bin" resolves outside the plugin root/,
+      ),
+      expect.stringMatching(/cwd "\$\{PLUGIN_ROOT\}\/data" resolves outside/),
+    ]);
   });
 
   it("generates mcp.json for a portable plugin whose servers are only in .mcp.json", () => {

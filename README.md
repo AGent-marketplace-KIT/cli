@@ -89,7 +89,7 @@ flowchart TD
     DEV["agmk init · add · bump · sync · repair"] --> CAT[".claude-plugin/marketplace.json<br/>+ plugins/&lt;name&gt;<br/><b>— canonical catalog —</b>"]
     CAT -->|read as is, no build| NATIVE["🟢 Native<br/>Claude Code · GitHub Copilot · OpenAI Codex"]
     CAT -->|agmk build| GEN["⚙️ Generated registry<br/>Cursor (and Codex, for github sources)"]
-    CAT -->|root plugin.json, Agent Plugins 1.0| PORT["📦 Portable plugins<br/>VS Code · Kiro · Antigravity"]
+    CAT -->|root plugin.json, Agent Plugins 1.0.0| PORT["📦 Portable plugins<br/>VS Code · Kiro · Antigravity"]
     CAT -.->|recorded only| INTENT["🚧 Intent only<br/>OpenCode · Windsurf"]
     NATIVE --> PUSH["git push → any forge"]
     GEN --> PUSH
@@ -259,7 +259,7 @@ git add -A && git commit -m "feat: initial marketplace" && git push -u origin ma
 | `agmk build [--target] [--check]` | Generates the registries for **Cursor** and **Codex** from the catalog entries (remote ones included): their committed `marketplace.json` + filtered per-plugin manifest mirrors. Default targets: the buildable ones in `agmk.json`; `--target codex,cursor` overrides. `--check` fails on drift (CI). |
 | `agmk bump [plugin] [level]` | Bumps a plugin version from conventional commits scoped to its directory since the last `<plugin>@x.y.z` tag (`feat`→minor, breaking→major, else patch), or an explicit `major\|minor\|patch`. Prepends a dated entry to `plugins/<name>/CHANGELOG.md`. `--tag` commits only the files it changed, and tags; `--dry-run` previews. Catalog, README, `AGENTS.md`, Agent Plugins manifest and built registries stay in sync. |
 | `agmk sync` | Reconciles the catalog with what's on disk. Source of truth: each plugin's `.claude-plugin/plugin.json`. Adds missing entries at the end (the order is kept), fixes drift, flags orphans and unreadable manifests, regenerates the README table and the `AGENTS.md` plugin list, refreshes Agent Plugins manifests and already-built registries. |
-| `agmk validate [--strict]` | Offline checks — JSON with line/column, names (kebab-case, reserved, ≤ 64), emails, sources, manifests, Agent Plugins 1.0 (embedded schemas and the rules beyond them), Agent Skills, frontmatters, hook scripts, every `repair` rule — plus `claude plugin validate` on the marketplace and each plugin when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
+| `agmk validate [--strict]` | Offline checks — JSON with line/column, names (kebab-case, reserved, ≤ 64), emails, sources, manifests, Agent Plugins 1.0.0 (embedded schemas and the rules beyond them), Agent Skills, frontmatters, hook scripts, every `repair` rule — plus `claude plugin validate` on the marketplace and each plugin when the Claude Code CLI is installed (`--strict` forwarded). Non-zero exit on error — CI-ready. |
 | `agmk repair [--apply]` | Detects and fixes known problems with deterministic rules (R01–R17): invalid manifests or frontmatters written by agmk ≤ 0.10, non-executable hooks, broken CI, legacy catalog keys, drift, team settings, stale registries. Prints a plan by default; `--apply` writes the safe corrections; `--check` is the CI gate. See **[Repairing a marketplace](#-repairing-a-marketplace)**. |
 | `agmk list` | Lists available plugin templates. |
 
@@ -282,15 +282,15 @@ Every init also writes a root `AGENTS.md`, read natively by most agents for repo
 
 ---
 
-## 📦 Portable plugins (Agent Plugins 1.0)
+## 📦 Portable plugins (Agent Plugins 1.0.0)
 
-[Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) is a vendor-neutral plugin format — a root `plugin.json`, `skills/` and `mcp.json` — read by Copilot, Cursor, Codex, VS Code, Kiro and Antigravity. Claude Code ignores it and keeps reading `.claude-plugin/plugin.json` and `.mcp.json`, so a portable plugin carries both:
+[Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) is a vendor-neutral plugin format — a root `plugin.json`, `skills/` and `mcp.json` — read by Copilot, Cursor, Codex, VS Code, Kiro and Antigravity. Claude Code ignores it and keeps reading `.claude-plugin/plugin.json` and `.mcp.json`, so a portable plugin carries both. agmk implements the published **Agent Plugins 1.0.0** specification only: any other `$schema` version is reported, and nothing from the 1.1.0 working draft (root `hooks.json`, plugin icon, `extensions` on MCP servers) is generated.
 
 - `agmk add skill` and `agmk add mcp` write the root `plugin.json` (and `mcp.json`) next to the Claude Code files; `--no-portable` skips them.
 - `.claude-plugin/plugin.json` stays the **source of truth**: `sync` and `bump` refresh the root manifest from it.
 - `command`, `agent` and `hook` plugins get **no** root manifest: when one exists, Copilot loads only `skills/` and `mcp.json` and would drop their components.
 - The bundled MCP server is launched as `node ./servers/<name>.mjs` — a relative path, because Cursor does not expand `${PLUGIN_ROOT}`.
-- `agmk validate` checks both files against the Agent Plugins 1.0.0 schemas embedded in the package (never downloaded), plus what the schemas cannot express: one-token MCP commands, paths that stay inside the plugin, https URLs without credentials, no secrets in `headers`/`env`, `sse` flagged as optional (Codex and Antigravity do not support it), and [Agent Skills](https://agentskills.io/specification) conformance of every skill (name format, description ≤ 1 024 characters, only the Agent Skills frontmatter fields in a portable plugin — clients skip a skill that does not conform).
+- `agmk validate` checks both files against the Agent Plugins 1.0.0 schemas embedded in the package (never downloaded), plus what the schemas cannot express: one-token MCP commands, paths that stay inside the plugin (symbolic links included), https URLs without credentials, valid HTTP header fields, no secrets in `headers`/`env`, `sse` flagged as optional (Codex and Antigravity do not support it), and [Agent Skills](https://agentskills.io/specification) conformance of every skill (name format, description ≤ 1 024 characters, only the Agent Skills frontmatter fields in a portable plugin — clients skip a skill that does not conform).
 - `agmk repair --spec 1.0.0` adds the files to existing portable plugins; `agmk repair --apply` generates `mcp.json` when a portable plugin's servers are only in `.mcp.json`, and `validate` reports when the two drift apart.
 - Per [agent-plugins.org](https://agent-plugins.org/compatible-clients), Agent Plugins are loaded by VS Code, Cursor, GitHub Copilot, ChatGPT & Codex, Kiro and Google Antigravity, among others.
 

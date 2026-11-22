@@ -15,7 +15,7 @@
 * [Add a remote plugin](guides/add-a-remote-plugin.md)
 * [Publish to GitHub or GitLab](guides/publish-to-github-or-gitlab.md)
 * [Update a plugin & bump its version](guides/update-a-plugin.md)
-* [Portable plugins (Agent Plugins 1.0)](guides/portable-plugins.md)
+* [Portable plugins (Agent Plugins 1.0.0)](guides/portable-plugins.md)
 * [Upgrade a marketplace with agmk repair](guides/upgrade-with-repair.md)
 
 ## Command reference

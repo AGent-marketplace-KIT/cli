@@ -49,12 +49,15 @@ name the command that fixes each problem:
   an Agent Plugins root manifest is a warning: Copilot would not load those
   components;
 * `skills` must be a directory and `mcp.json` a file, and the packaged files
-  must not resolve outside the plugin root (symbolic links);
+  — including a stdio server's `./` `command` and `cwd` — must not resolve
+  outside the plugin root (symbolic links);
 * `mcp.json` is validated against the 1.0.0 schema, must target the same
-  version as `plugin.json`, and follows the rules the schema cannot express:
+  version as `plugin.json` (realigned by `repair` only when its content is
+  valid 1.0.0), and follows the rules the schema cannot express:
   `command` is one token, a bare executable or a `./` path; no path leaves its
   root; remote URLs are absolute, without user information or fragment, and
-  https unless the host is a loopback; header names are unique; no credentials
+  https unless the host is a loopback; headers are valid HTTP header fields
+  with unique names; no credentials
   in `headers` (error) or `env` (warning); `sse` is reported as optional
   (Codex and Antigravity do not support it);
 * a portable plugin whose MCP servers are only in `.mcp.json` (which Agent
