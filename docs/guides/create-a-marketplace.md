@@ -55,8 +55,15 @@ my-marketplace/
 ```
 
 `git init` runs automatically (unless the folder is already inside a repo). The
-catalog starts with `metadata.version: "1.0.0"`, `pluginRoot: "./plugins"`, and
-the `targets` you selected.
+catalog starts with `metadata.version: "1.0.0"` and the `targets` you selected.
+Local plugins live under `./plugins` by default; `init` does not write
+`metadata.pluginRoot`, because Copilot prefixes it to every `./plugins/<name>`
+source and then cannot find the plugins.
+
+`init` refuses to run over an existing marketplace. Pass `--force` to re-run it:
+the catalog keeps its plugin entries, and your `README.md`, `AGENTS.md`, CI file
+and `examples/team-settings.json` are never overwritten. See
+[`agmk init`](../commands/init.md#existing-marketplace).
 
 ## Choosing target agents
 

@@ -15,7 +15,7 @@ A marketplace is a git repository with **one source of truth**:
 my-marketplace/
 ├── .claude-plugin/
 │   └── marketplace.json      ← the canonical catalog
-├── plugins/                  ← local plugins live here (pluginRoot)
+├── plugins/                  ← local plugins live here
 │   └── tdd-coach/
 │       └── .claude-plugin/
 │           └── plugin.json   ← that plugin's manifest

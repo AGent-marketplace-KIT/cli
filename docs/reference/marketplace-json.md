@@ -23,7 +23,6 @@ manage (then run [`agmk sync`](../commands/sync.md)).
   "metadata": {
     "description": "A curated collection of agent plugins.",
     "version": "1.0.0",
-    "pluginRoot": "./plugins",
     "targets": ["claude-code", "copilot", "codex", "cursor"]
   },
   "plugins": [
@@ -60,7 +59,7 @@ manage (then run [`agmk sync`](../commands/sync.md)).
 | :--- | :--- | :--- |
 | `description` | string | Human description. |
 | `version` | string | Marketplace version. `init` starts at `1.0.0`. |
-| `pluginRoot` | string | Where local plugins live. Default `./plugins`. |
+| `pluginRoot` | string | Where local plugins live. Default `./plugins`. **Not written by `init`**: Copilot prefixes it to every source, so `./plugins/x` becomes `plugins/plugins/x` and the install fails. Remove it if all your sources start with `./` (`agmk validate` warns). |
 | `targets` | string[] | Target agent ids. Drives which registries `build` generates and the docs `init` writes. |
 
 ## Plugin entries

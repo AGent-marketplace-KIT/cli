@@ -27,7 +27,9 @@ Local checks (always run):
 * every plugin **source resolves** (local sources point at an existing directory;
   remote sources are well-formed);
 * each local plugin has a `.claude-plugin/plugin.json` **manifest**;
-* the catalog **version matches** the manifest (no drift).
+* the catalog **version matches** the manifest (no drift);
+* warns when `metadata.pluginRoot` is set while every source starts with `./`:
+  Copilot prefixes it to every source and then cannot find the plugins.
 
 Official validation (when `claude` is on the `PATH`):
 

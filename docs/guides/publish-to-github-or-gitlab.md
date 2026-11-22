@@ -102,6 +102,11 @@ automatically when they trust the repository:
 }
 ```
 
+On any other forge (GitLab, Gitea, Bitbucket, self-hosted) the repository is a
+`git` source: `{ "source": "git", "url": "https://gitlab.com/ada/my-marketplace.git" }`.
+Do not use `"source": "url"` here: for Claude Code it means a direct link to a
+`marketplace.json` file, not a repository.
+
 ## CI on the forge
 
 The workflow `init` generated runs on every push:
@@ -109,7 +114,9 @@ The workflow `init` generated runs on every push:
 * **GitHub** — `.github/workflows/validate.yml`
 * **GitLab** — `.gitlab-ci.yml`
 
-Both run `agmk validate`, and — when you have tier-2 targets —
+Both run the CLI pinned to the exact version that generated them
+(`npx --yes @agmkit/cli@<version> …`; bump it when you upgrade agmk). They run
+`agmk validate`, and — when you have tier-2 targets —
 `agmk build --check`, which fails the pipeline if a committed Codex/Cursor
 registry is out of date. This guarantees the registries you push always match the
 catalog.
