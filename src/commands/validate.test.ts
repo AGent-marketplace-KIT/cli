@@ -88,7 +88,7 @@ describe("validateCommand — metadata.pluginRoot (B2)", () => {
     ]);
     withPlugin(root, "a");
     const warnings = await warningsOf(() => validateCommand(root));
-    expect(warnings.some((w) => w.includes("prefixed by Copilot"))).toBe(true);
+    expect(warnings.some((w) => w.includes("Copilot prefixes"))).toBe(true);
     expect(process.exitCode).not.toBe(1);
   });
 
@@ -96,7 +96,7 @@ describe("validateCommand — metadata.pluginRoot (B2)", () => {
     const root = newMarketplace([{ name: "a", source: "a" }]);
     withPlugin(root, "a");
     const warnings = await warningsOf(() => validateCommand(root));
-    expect(warnings.some((w) => w.includes("prefixed by Copilot"))).toBe(false);
+    expect(warnings.some((w) => w.includes("Copilot prefixes"))).toBe(false);
   });
 });
 

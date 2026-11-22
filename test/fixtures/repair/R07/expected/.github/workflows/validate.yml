@@ -1,0 +1,5 @@
+jobs:
+  validate:
+    steps:
+      - run: npx --yes @agmkit/cli@{{agmkVersion}} validate
+      - run: npx --yes @agmkit/cli@{{agmkVersion}} build --check

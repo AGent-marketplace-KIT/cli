@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "m": {
+      "command": "npx -y foo"
+    }
+  }
+}

@@ -2,10 +2,11 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import YAML from "yaml";
 import { addPlugin } from "../commands/add.js";
 import { initCommand } from "../commands/init.js";
+import { repairCommand } from "../commands/repair.js";
 import { PLUGIN_TEMPLATES } from "../lib/constants.js";
 
 /**
@@ -150,4 +151,18 @@ describe("generated output with trap values", () => {
     },
     180_000,
   );
+
+  it("has nothing to repair, and `repair --apply` changes nothing", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const snapshot = () =>
+      walk(root).map((f) => [f, fs.readFileSync(f, "utf8")] as const);
+    const before = snapshot();
+    process.exitCode = 0;
+    await repairCommand(root, { spec: "1.0.0" });
+    expect(process.exitCode).toBe(0);
+    await repairCommand(root, { apply: true });
+    expect(process.exitCode).toBe(0);
+    expect(snapshot()).toEqual(before);
+    vi.restoreAllMocks();
+  });
 });

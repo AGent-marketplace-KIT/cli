@@ -5,20 +5,13 @@ import * as p from "@clack/prompts";
 import { hasAgentPluginsManifest } from "../lib/agent-plugins.js";
 import { deprecatedAgentWarning, getAdapter } from "../lib/agents.js";
 import { isBuildable } from "../lib/build-targets.js";
+import { type AgmkConfig, CONFIG_FILE, readConfig } from "../lib/config.js";
 import {
-  type AgmkConfig,
-  CONFIG_FILE,
-  legacyConfigKeys,
-  readConfig,
-} from "../lib/config.js";
-import {
-  isValidEmail,
+  KEBAB_CASE_RE,
   MARKETPLACE_DIR,
-  marketplaceNameError,
   PLUGIN_MANIFEST_FILE,
-  pluginNameError,
 } from "../lib/constants.js";
-import { readJson } from "../lib/fsutils.js";
+import { agmkVersion, readJson } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
   type Marketplace,
@@ -27,16 +20,38 @@ import {
   readMarketplace,
   resolveLocalPluginDir,
 } from "../lib/marketplace.js";
-import { checkPluginFiles } from "../lib/plugin-checks.js";
+import { detectAll, type ReportedFinding } from "../lib/repair.js";
+import { relPath } from "../lib/rules/context.js";
 import { error, success } from "../lib/theme.js";
-
-interface Finding {
-  level: "error" | "warn";
-  message: string;
-}
 
 export interface ValidateOptions {
   strict?: boolean;
+}
+
+export interface Validation {
+  root: string;
+  /**
+   * Structural checks (rule "core"), the detections of every `agmk repair`
+   * rule (R01…R17, nothing corrected) and the official validator ("claude").
+   */
+  findings: ReportedFinding[];
+  /** True when `claude plugin validate` ran. */
+  officialRan: boolean;
+}
+
+function core(
+  severity: "error" | "warn",
+  file: string,
+  message: string,
+): ReportedFinding {
+  return {
+    rule: "core",
+    severity,
+    file,
+    message,
+    fixable: "none",
+    action: "manual",
+  };
 }
 
 /**
@@ -44,10 +59,11 @@ export interface ValidateOptions {
  * CLI is not installed): validation then relies on the local checks only.
  */
 function runClaudeValidate(
+  root: string,
   targets: string[],
   strict: boolean,
-): { ran: boolean; findings: Finding[] } {
-  const findings: Finding[] = [];
+): { ran: boolean; findings: ReportedFinding[] } {
+  const findings: ReportedFinding[] = [];
   let ran = false;
   for (const target of targets) {
     try {
@@ -59,29 +75,172 @@ function runClaudeValidate(
       ran = true;
     } catch (err: unknown) {
       const e = err as { code?: string; stdout?: Buffer; stderr?: Buffer };
-      if (e.code === "ENOENT") {
-        p.log.info(
-          "Claude Code CLI not found — skipped `claude plugin validate` (install it for the official schema check).",
-        );
-        return { ran: false, findings };
-      }
+      if (e.code === "ENOENT") return { ran: false, findings };
       ran = true;
       const out = [e.stdout?.toString(), e.stderr?.toString()]
         .filter(Boolean)
         .join("\n")
         .trim();
       findings.push({
-        level: "error",
-        message: `claude plugin validate ${path.relative(process.cwd(), target) || "."} failed${out ? `:\n${out}` : ""}`,
+        rule: "claude",
+        severity: "error",
+        file: relPath(root, target),
+        message: `claude plugin validate failed${out ? `:\n${out}` : ""}`,
+        fixable: "none",
+        action: "manual",
       });
     }
   }
-  if (ran && findings.length === 0) {
-    p.log.success(
-      `claude plugin validate: passed (marketplace and ${targets.length - 1} local plugin(s))`,
+  return { ran, findings };
+}
+
+/** Checks no repair rule covers: required fields, names, duplicates. */
+function coreChecks(
+  root: string,
+  mp: Marketplace,
+  config: AgmkConfig,
+  localDirs: string[],
+): ReportedFinding[] {
+  const findings: ReportedFinding[] = [];
+  const catalog = relPath(root, marketplacePath(root));
+  if (!mp.name) {
+    findings.push(core("error", catalog, "Missing required field: name"));
+  } else if (!KEBAB_CASE_RE.test(mp.name)) {
+    findings.push(
+      core(
+        "error",
+        catalog,
+        `Marketplace name "${mp.name}" must be kebab-case`,
+      ),
     );
   }
-  return { ran, findings };
+  if (!mp.owner?.name) {
+    findings.push(core("error", catalog, "Missing required field: owner.name"));
+  }
+
+  const seen = new Set<string>();
+  for (const entry of mp.plugins) {
+    if (!entry?.name) {
+      findings.push(
+        core("error", catalog, "A plugin entry is missing its name"),
+      );
+      continue;
+    }
+    const label = entry.name;
+    if (!KEBAB_CASE_RE.test(label)) {
+      findings.push(
+        core("error", catalog, `Plugin name "${label}" must be kebab-case`),
+      );
+    }
+    if (seen.has(label)) {
+      findings.push(core("error", catalog, `Duplicate plugin name "${label}"`));
+    }
+    seen.add(label);
+    if (entry.source === undefined) {
+      findings.push(
+        core("error", catalog, `Plugin "${label}" is missing source`),
+      );
+      continue;
+    }
+    const dir = resolveLocalPluginDir(root, config, entry);
+    if (!dir || !fs.existsSync(dir)) continue; // remote, or R09
+    localDirs.push(dir);
+    const manifestPath = path.join(dir, MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE);
+    if (!fs.existsSync(manifestPath)) {
+      // An Agent Plugins root manifest alone is a readable plugin.
+      if (!hasAgentPluginsManifest(dir)) {
+        findings.push(
+          core(
+            "error",
+            relPath(root, dir),
+            `Plugin "${label}" has no ${MARKETPLACE_DIR}/${PLUGIN_MANIFEST_FILE}`,
+          ),
+        );
+      }
+      continue;
+    }
+    let manifest: PluginManifest | undefined;
+    try {
+      manifest = readJson<PluginManifest>(manifestPath);
+    } catch {
+      continue; // R04
+    }
+    if (manifest?.name && manifest.name !== entry.name) {
+      findings.push(
+        core(
+          "warn",
+          relPath(root, manifestPath),
+          `Catalog entry "${label}" but plugin.json declares "${manifest.name}" — run \`agmk sync\``,
+        ),
+      );
+    }
+  }
+
+  for (const id of config.targets) {
+    const warning = deprecatedAgentWarning(id);
+    if (warning) findings.push(core("warn", CONFIG_FILE, warning));
+    else if (!getAdapter(id)) {
+      findings.push(
+        core(
+          "warn",
+          CONFIG_FILE,
+          `Unknown target agent "${id}" in ${CONFIG_FILE}.`,
+        ),
+      );
+    }
+  }
+  return findings;
+}
+
+/**
+ * Everything `validate` and `repair --check` check: structural checks, the
+ * detection of every repair rule (no correction) and, when the Claude Code CLI
+ * is installed, `claude plugin validate` on the marketplace and on each local
+ * plugin (the only way to get its frontmatter checks).
+ */
+export function collectValidation(
+  root: string,
+  opts: ValidateOptions = {},
+): Validation {
+  const findings: ReportedFinding[] = [];
+  const localDirs: string[] = [];
+  let mp: Marketplace | undefined;
+  let config: AgmkConfig | undefined;
+  try {
+    mp = readMarketplace(root);
+    config = readConfig(root, mp);
+  } catch {
+    // Reported by R01 with its position.
+  }
+  if (mp && config) findings.push(...coreChecks(root, mp, config, localDirs));
+  findings.push(
+    ...detectAll(root, { unsafe: false, agmkVersion: agmkVersion() }),
+  );
+  const official = runClaudeValidate(
+    root,
+    [root, ...localDirs],
+    opts.strict === true,
+  );
+  findings.push(...official.findings);
+  return { root, findings, officialRan: official.ran };
+}
+
+/** One line per finding: rule, file and message, plus the fix hint. */
+export function formatFinding(
+  f: ReportedFinding,
+  opts: { hint?: boolean } = {},
+): string {
+  const where = f.message.startsWith(f.file) ? "" : `${f.file}: `;
+  const hint =
+    opts.hint === false
+      ? ""
+      : f.fixable === "safe"
+        ? " — fix: `agmk repair --apply`"
+        : f.fixable === "unsafe"
+          ? " — fix: `agmk repair --apply --unsafe`"
+          : "";
+  const rule = f.rule === "core" ? "" : `[${f.rule}] `;
+  return `${rule}${where}${f.message}${hint}`;
 }
 
 export async function validateCommand(
@@ -97,233 +256,39 @@ export async function validateCommand(
     return;
   }
 
-  const findings: Finding[] = [];
-  const localPluginDirs: string[] = [];
-  let mp: Marketplace | undefined;
-  let config: AgmkConfig | undefined;
+  const { findings, officialRan } = collectValidation(root, opts);
 
-  // 1. JSON parses (errors carry the path, line and column)
+  // Informational notes (not findings).
   try {
-    mp = readMarketplace(root);
-  } catch (err) {
-    findings.push({ level: "error", message: (err as Error).message });
-  }
-  try {
-    config = readConfig(root, mp);
-  } catch (err) {
-    findings.push({ level: "error", message: (err as Error).message });
-  }
-
-  if (mp && config) {
-    // 2. Required fields and naming rules
-    if (!mp.name) {
-      findings.push({
-        level: "error",
-        message: "Missing required field: name",
-      });
-    } else {
-      const nameError = marketplaceNameError(mp.name);
-      if (nameError) {
-        findings.push({
-          level: "error",
-          message: `Marketplace name ${nameError}`,
-        });
-      }
-    }
-    if (!mp.owner?.name) {
-      findings.push({
-        level: "error",
-        message: "Missing required field: owner.name",
-      });
-    }
-    // Copilot rejects the whole marketplace when owner.email is invalid.
-    if (mp.owner?.email !== undefined && !isValidEmail(mp.owner.email)) {
-      findings.push({
-        level: "error",
-        message: `owner.email "${mp.owner.email}" is not a valid email address (Copilot rejects the whole marketplace)`,
-      });
-    }
-    if (!Array.isArray(mp.plugins)) {
-      findings.push({ level: "error", message: "plugins must be an array" });
-    }
-
-    // 3. Per-plugin checks
-    const seen = new Set<string>();
-    for (const entry of mp.plugins ?? []) {
-      const label = entry.name ?? "<unnamed>";
-      if (!entry.name) {
-        findings.push({
-          level: "error",
-          message: "A plugin entry is missing its name",
-        });
-        continue;
-      }
-      const pluginError = pluginNameError(entry.name);
-      if (pluginError) {
-        findings.push({
-          level: "error",
-          message: `Plugin name ${pluginError}`,
-        });
-      }
-      if (seen.has(entry.name)) {
-        findings.push({
-          level: "error",
-          message: `Duplicate plugin name "${label}"`,
-        });
-      }
-      seen.add(entry.name);
-      if (entry.source === undefined) {
-        findings.push({
-          level: "error",
-          message: `Plugin "${label}" is missing source`,
-        });
-        continue;
-      }
-
-      const localDir = resolveLocalPluginDir(root, config, entry);
-      if (localDir) {
-        if (!fs.existsSync(localDir)) {
-          findings.push({
-            level: "error",
-            message: `Plugin "${label}" source resolves to missing directory ${path.relative(root, localDir)}`,
-          });
-        } else {
-          localPluginDirs.push(localDir);
-          const manifestPath = path.join(
-            localDir,
-            MARKETPLACE_DIR,
-            PLUGIN_MANIFEST_FILE,
-          );
-          let claudeManifest: PluginManifest | undefined;
-          if (!fs.existsSync(manifestPath)) {
-            // An Agent Plugins root manifest alone is a readable plugin.
-            if (!hasAgentPluginsManifest(localDir)) {
-              findings.push({
-                level: "error",
-                message: `Plugin "${label}" has no ${MARKETPLACE_DIR}/${PLUGIN_MANIFEST_FILE}`,
-              });
-            }
-          } else {
-            try {
-              const manifest = readJson<PluginManifest>(manifestPath);
-              claudeManifest = manifest;
-              const authorEmail = manifest.author?.email;
-              if (authorEmail !== undefined && !isValidEmail(authorEmail)) {
-                findings.push({
-                  level: "warn",
-                  message: `Plugin "${label}": author.email "${authorEmail}" is not a valid email address`,
-                });
-              }
-              if (manifest.name && manifest.name !== entry.name) {
-                findings.push({
-                  level: "warn",
-                  message: `Catalog entry "${label}" but plugin.json declares "${manifest.name}" — run \`agmk sync\``,
-                });
-              }
-              if (
-                manifest.version &&
-                entry.version &&
-                manifest.version !== entry.version
-              ) {
-                findings.push({
-                  level: "warn",
-                  message: `Version drift for "${label}": catalog ${entry.version} vs plugin.json ${manifest.version} — run \`agmk sync\``,
-                });
-              }
-            } catch (err) {
-              findings.push({
-                level: "error",
-                message: `Plugin "${label}": ${(err as Error).message}`,
-              });
-            }
-          }
-          // Offline checks of the plugin's files: Agent Plugins manifest and
-          // mcp.json (embedded schemas), frontmatters, skills, hook scripts.
-          for (const check of checkPluginFiles(localDir, claudeManifest)) {
-            findings.push({
-              level: check.level,
-              message: `Plugin "${label}": ${check.message}`,
-            });
-          }
-        }
-      }
-    }
-
-    // 3b. Copilot prefixes metadata.pluginRoot to every source, so with `./`
-    // sources it looks for plugins/plugins/<name> and the install fails.
-    const stringSources = (mp.plugins ?? [])
-      .map((e) => e.source)
-      .filter((src): src is string => typeof src === "string");
-    const legacy = legacyConfigKeys(mp);
-    if (
-      legacy.includes("pluginRoot") &&
-      stringSources.every((src) => src.startsWith("./"))
-    ) {
-      findings.push({
-        level: "warn",
-        message:
-          "metadata.pluginRoot is prefixed by Copilot to every source; remove it if your sources start with `./` (`agmk repair --apply` does it).",
-      });
-    } else if (legacy.includes("pluginRoot")) {
-      findings.push({
-        level: "warn",
-        message: `metadata.pluginRoot is an agmk setting stored in the catalog (legacy location): it belongs in ${CONFIG_FILE}. Run \`agmk repair --apply\` to convert bare-name sources to \`./\` paths and move it.`,
-      });
-    }
-    if (legacy.includes("targets")) {
-      findings.push({
-        level: "warn",
-        message: `metadata.targets is an agmk setting stored in the catalog (legacy location, rejected by \`claude plugin validate --strict\`): it belongs in ${CONFIG_FILE}. Run \`agmk repair --apply\` to move it.`,
-      });
-    }
-
-    // 4. Distribution footgun: relative sources only resolve for Git-based
-    // distribution (the nominal case) — informational, not a warning.
-    const hasRelative = (mp.plugins ?? []).some(
-      (e) => typeof e.source === "string",
-    );
-    if (hasRelative) {
+    const mp = readMarketplace(root);
+    if (mp.plugins.some((e) => typeof e?.source === "string")) {
       p.log.info(
         "Note: relative plugin sources resolve only when the marketplace is added via Git (any forge), not via a direct URL to marketplace.json.",
       );
     }
-  }
-
-  // 4b. Targets with a generated registry, and deprecated agent ids.
-  if (config) {
-    for (const id of config.targets) {
-      const warning = deprecatedAgentWarning(id);
-      if (warning) findings.push({ level: "warn", message: warning });
-      else if (!getAdapter(id)) {
-        findings.push({
-          level: "warn",
-          message: `Unknown target agent "${id}" in ${CONFIG_FILE}.`,
-        });
-      }
-    }
-    const needBuild = config.targets.filter(isBuildable);
+    const needBuild = readConfig(root, mp).targets.filter(isBuildable);
     if (needBuild.length > 0) {
       p.log.info(
         `Targets with a generated registry: ${needBuild.join(", ")}. ` +
           "The Claude catalog validates here; run `agmk build` to (re)generate their registries and `agmk build --check` in CI.",
       );
     }
+  } catch {
+    // unreadable catalog or agmk.json: reported as findings
+  }
+  if (officialRan) {
+    if (!findings.some((f) => f.rule === "claude"))
+      p.log.success("claude plugin validate: passed");
+  } else {
+    p.log.info(
+      "Claude Code CLI not found — skipped `claude plugin validate` (install it for the official schema check).",
+    );
   }
 
-  // 5. Delegate to the official validator when available: the marketplace
-  //    (which also checks each local plugin.json), then each local plugin (the
-  //    only way to get its frontmatter checks).
-  const official = runClaudeValidate(
-    [root, ...localPluginDirs],
-    opts.strict === true,
-  );
-  findings.push(...official.findings);
-  const officialRan = official.ran;
-
-  const errors = findings.filter((f) => f.level === "error");
-  const warns = findings.filter((f) => f.level === "warn");
-  for (const f of warns) p.log.warn(f.message);
-  for (const f of errors) p.log.error(f.message);
+  const errors = findings.filter((f) => f.severity === "error");
+  const warns = findings.filter((f) => f.severity === "warn");
+  for (const f of warns) p.log.warn(formatFinding(f));
+  for (const f of errors) p.log.error(formatFinding(f));
 
   if (errors.length > 0) {
     p.log.error(

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "pieges",
+  "owner": {
+    "name": "Équipe \"Core\" \\ R&D",
+    "email": "core@example.com"
+  },
+  "metadata": {
+    "description": "Fait X: \"quoted\" et \\ backslash",
+    "version": "1.0.0",
+    "pluginRoot": "./plugins",
+    "targets": [
+      "claude-code",
+      "copilot"
+    ]
+  },
+  "plugins": [
+    {
+      "name": "p-skill",
+      "source": "./plugins/p-skill",
+      "description": "Fait X: \"quoted\" et \\ backslash",
+      "version": "0.1.0"
+    },
+    {
+      "name": "p-command",
+      "source": "./plugins/p-command",
+      "description": "Fait X: \"quoted\" et \\ backslash",
+      "version": "0.1.0"
+    },
+    {
+      "name": "p-agent",
+      "source": "./plugins/p-agent",
+      "description": "Fait X: \"quoted\" et \\ backslash",
+      "version": "0.1.0"
+    },
+    {
+      "name": "p-hook",
+      "source": "./plugins/p-hook",
+      "description": "Fait X: \"quoted\" et \\ backslash",
+      "version": "0.1.0"
+    },
+    {
+      "name": "p-mcp",
+      "source": "./plugins/p-mcp",
+      "description": "Fait X: \"quoted\" et \\ backslash",
+      "version": "0.1.0"
+    }
+  ]
+}

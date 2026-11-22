@@ -1,0 +1,7 @@
+{
+  "pluginRoot": "./plugins",
+  "targets": [
+    "claude-code",
+    "codex"
+  ]
+}

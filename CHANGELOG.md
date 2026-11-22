@@ -2,7 +2,13 @@
 
 ## 0.11.0 — Unreleased
 
+### Migration
+After the update, run `npx @agmkit/cli@0.11.0 repair --apply` in your marketplace, then review the diff (`git diff`) before committing. It fixes what agmk ≤ 0.10.0 generated wrong — invalid `plugin.json` and frontmatters, non-executable hook scripts, `npx agmk` in CI, `metadata.pluginRoot`/`metadata.targets`, `"source": "url"` team settings — and regenerates stale registries.
+
 ### Added
+- **`agmk repair`** — detects and fixes the known problems of a marketplace with 17 deterministic rules (R01–R17: no network, no LLM; same input, same output; a second run changes nothing). `agmk repair` prints the diagnosis and the plan and writes nothing; `--apply` writes the safe corrections, then re-runs the detection (exit 0 when nothing remains, 1 when problems remain, 2 if a safe correction did not hold); `--check` is the CI mode (everything `agmk validate` checks, including `claude plugin validate`). `--json` gives a machine report, `--only`/`--skip` restrict the rules, `--unsafe` allows the corrections to confirm (removing an orphan entry, renaming a skill), `--spec 1.0.0` generates the Agent Plugins files of portable plugins. `--apply` refuses a modified git tree (or a directory outside git) unless `--force`; outside git, the changed files are first copied to `.agmk/backup/<timestamp>/`. Writes are atomic, once per file, only when the content changes, keeping each JSON file's indentation and key order.
+- `agmk validate` now reports the detections of every repair rule too (nothing is corrected), with the command that fixes each one.
+- The generated CI runs `agmk repair --check` instead of `agmk validate`; the generated README and `AGENTS.md` mention `agmk repair`.
 - **`agmk.json`** at the marketplace root holds agmk's own settings, `pluginRoot` and `targets`, out of the catalog that clients validate (`claude plugin validate --strict` rejected `metadata.targets`, so `agmk validate --strict` always failed). Each key is read from `agmk.json` first, then from its pre-0.11 location (`metadata.pluginRoot`, `metadata.targets`), then defaults; agmk only writes `agmk.json`. `agmk validate` points at the legacy location and the command to fix it.
 - **Full list of reserved marketplace names** (30 names, the `claudeai-` prefix, and variants: case, trailing period, any symbol but `_` in place of `-`, so `claude.code.plugins` or `GitHub` are refused). Plugin and marketplace names are limited to 64 characters.
 - **Email validation** (B12): `init --email`, the interactive prompt and `agmk validate` (error) apply the rule Copilot uses for `owner.email`; it rejects the whole marketplace otherwise. A plugin's `author.email` gets a warning.

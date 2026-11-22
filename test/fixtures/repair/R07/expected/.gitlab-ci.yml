@@ -1,0 +1,3 @@
+validate:
+  script:
+    - npx --yes @agmkit/cli@{{agmkVersion}} validate

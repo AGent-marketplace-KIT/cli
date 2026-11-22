@@ -6,6 +6,7 @@ import { buildCommand } from "./commands/build.js";
 import { bumpCommand } from "./commands/bump.js";
 import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
+import { repairCommand } from "./commands/repair.js";
 import { syncCommand } from "./commands/sync.js";
 import { validateCommand } from "./commands/validate.js";
 import { UserError } from "./lib/fsutils.js";
@@ -115,6 +116,32 @@ program
   .option("--strict", "treat warnings as errors in the official validator")
   .action(async (opts) => {
     await validateCommand(process.cwd(), { strict: opts.strict });
+  });
+
+program
+  .command("repair")
+  .description(
+    "Detect and fix known marketplace problems with deterministic rules (no network)",
+  )
+  .option("--apply", "write the safe corrections, then re-run the detection")
+  .option(
+    "--check",
+    "CI mode: full detection, including `claude plugin validate`; writes nothing",
+  )
+  .option("--json", "machine-readable report")
+  .option("--only <rules>", "comma-separated rule ids to run (e.g. R04,R06)")
+  .option("--skip <rules>", "comma-separated rule ids to skip (e.g. R14)")
+  .option("--unsafe", "also apply the corrections to confirm (R09, R11)")
+  .option(
+    "--spec <version>",
+    "generate Agent Plugins manifests for portable plugins (R14); 1.0.0",
+  )
+  .option(
+    "--force",
+    "allow --apply on a modified git tree, or outside git (changed files are backed up to .agmk/backup/)",
+  )
+  .action(async (opts) => {
+    await repairCommand(process.cwd(), opts);
   });
 
 program

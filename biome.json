@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!**/dist", "!!**/templates"]
+    "includes": ["**", "!!**/dist", "!!**/templates", "!!**/test/fixtures"]
   },
   "formatter": {
     "enabled": true,

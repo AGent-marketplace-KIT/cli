@@ -96,7 +96,7 @@ describe("initCommand — generated CI (B1)", () => {
     const dir = tmp();
     await initCommand(dir, { yes: true, name: "mk", ci: "github" });
     const wf = read(dir, ".github", "workflows", "validate.yml");
-    expect(wf).toContain(`npx --yes @agmkit/cli@${PKG_VERSION} validate`);
+    expect(wf).toContain(`npx --yes @agmkit/cli@${PKG_VERSION} repair --check`);
     expect(wf).toContain(`npx --yes @agmkit/cli@${PKG_VERSION} build --check`);
     expect(wf).not.toContain("npx --yes agmk");
     expect(wf).toContain("node-version: 24");
@@ -106,7 +106,7 @@ describe("initCommand — generated CI (B1)", () => {
     const dir = tmp();
     await initCommand(dir, { yes: true, name: "mk", ci: "gitlab" });
     const ci = read(dir, ".gitlab-ci.yml");
-    expect(ci).toContain(`npx --yes @agmkit/cli@${PKG_VERSION} validate`);
+    expect(ci).toContain(`npx --yes @agmkit/cli@${PKG_VERSION} repair --check`);
     expect(ci).not.toContain("npx --yes agmk");
   });
 });

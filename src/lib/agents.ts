@@ -283,6 +283,7 @@ ${PLUGINS_END}
 
 - Plugins are self-contained under \`plugins/<name>/\` with a \`.claude-plugin/plugin.json\` manifest and \`skills/\`, \`commands/\`, \`agents/\`, \`hooks/\` as needed.
 - After changing a plugin, run \`agmk sync\` to reconcile the catalog and \`agmk validate\` before committing.
+- \`agmk repair\` diagnoses known problems (invalid manifests or frontmatters, non-executable hooks, stale registries…); \`agmk repair --apply\` fixes the safe ones.
 - Version a plugin with \`agmk bump <plugin>\` (conventional-commit aware).
 `;
 }

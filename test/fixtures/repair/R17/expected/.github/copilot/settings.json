@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "fx": {
+      "source": {
+        "source": "git",
+        "url": "https://dev.azure.com/org/project/_git/fx"
+      }
+    }
+  }
+}
