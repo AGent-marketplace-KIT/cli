@@ -1,6 +1,6 @@
 {
   "name": "@agmkit/cli",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Scaffold and manage plugin marketplaces for AI coding agents — Claude Code, GitHub Copilot, OpenAI Codex and Cursor — from one canonical catalog, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, build per-agent registries, sync, validate, bump.",
   "license": "MIT",
   "author": "fair3n <fairen.dev@gmail.com>",
