@@ -258,7 +258,9 @@ function isStringRecord(v: unknown): v is Record<string, string> {
  *   becomes `./x` (the spec forbids placeholders in `command`);
  * - an argument starting with `${CLAUDE_PLUGIN_ROOT}/` becomes `./…` when no
  *   `cwd` is set — the plugin root is then the working directory (§7.2.1) and
- *   Cursor does not expand `${PLUGIN_ROOT}` — otherwise `${PLUGIN_ROOT}/…`;
+ *   Cursor does not expand `${PLUGIN_ROOT}` — otherwise `${PLUGIN_ROOT}/…`
+ *   (TODO(verify): that Cursor resolves `./…` against the plugin root, as
+ *   the spec's default working directory implies; same for the mcp template);
  * - elsewhere `${CLAUDE_PLUGIN_ROOT}`/`${CLAUDE_PLUGIN_DATA}` become
  *   `${PLUGIN_ROOT}`/`${PLUGIN_DATA}` in `args`, `env` and `cwd`.
  * Refused: user environment variables (`${API_KEY}`), shell command strings,
