@@ -1,7 +1,9 @@
 ---
 name: {{pluginName}}
-description: "{{description}} Describe here WHEN Claude should load this skill: trigger words, file types, or situations. This description is what Claude reads to decide whether the skill is relevant."
+description: {{descriptionYaml}}
 ---
+
+<!-- Edit the description above: say WHEN to use this skill (trigger words, file types, situations). It is what Claude reads to decide whether the skill is relevant. -->
 
 # {{pluginTitle}}
 

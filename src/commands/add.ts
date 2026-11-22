@@ -6,13 +6,13 @@ import {
   PLUGIN_TEMPLATES,
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
-import { copyTemplateDir, readJson, writeJson } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
   pluginRootDir,
   readMarketplace,
   writeMarketplace,
 } from "../lib/marketplace.js";
+import { pluginTemplateVars, scaffoldPlugin } from "../lib/scaffold.js";
 import {
   isRemoteSpec,
   resolveRemoteSource,
@@ -33,13 +33,6 @@ export interface AddOptions {
   ref?: string;
   /** Commit SHA (40 hex) to pin the remote source to (reference mode). */
   sha?: string;
-}
-
-function titleCase(kebab: string): string {
-  return kebab
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
 }
 
 export async function addPlugin(
@@ -150,12 +143,11 @@ export async function addPlugin(
     return;
   }
 
-  const vars = {
-    pluginName: name,
-    pluginTitle: titleCase(name),
+  const vars = pluginTemplateVars(
+    name,
     description,
-    authorName: mp.owner?.name ?? "Unknown",
-  };
+    mp.owner?.name ?? "Unknown",
+  );
 
   let resolved: ReturnType<typeof resolveTemplate>;
   try {
@@ -165,31 +157,30 @@ export async function addPlugin(
     process.exitCode = 1;
     return;
   }
+
+  // Write every file and read the manifest back BEFORE touching the catalog:
+  // on any failure the new directory is removed, so the marketplace is never
+  // left with an entry pointing at a broken plugin.
   try {
-    copyTemplateDir(resolved.dir, destDir, vars);
+    scaffoldPlugin(resolved, destDir, vars, {
+      overrideDescription: Boolean(opts.description),
+    });
+  } catch (err) {
+    fs.rmSync(destDir, { recursive: true, force: true });
+    p.log.error(
+      `Could not scaffold "${name}" from ${resolved.label}: ${(err as Error).message}`,
+    );
+    process.exitCode = 1;
+    return;
   } finally {
     if (resolved.cleanup)
       fs.rmSync(resolved.cleanup, { recursive: true, force: true });
   }
-
-  // Remote/local templates may ship a plain plugin.json (not .tpl): force the
-  // chosen identity so the manifest matches the catalog entry.
-  const manifestPath = path.join(destDir, ".claude-plugin", "plugin.json");
-  if (!resolved.builtin && fs.existsSync(manifestPath)) {
-    try {
-      const manifest = readJson<Record<string, unknown>>(manifestPath);
-      manifest.name = name;
-      if (opts.description) manifest.description = description;
-      writeJson(manifestPath, manifest);
-    } catch {
-      p.log.warn("Template plugin.json could not be parsed; left as-is.");
-    }
-  }
   const template = resolved.label;
 
-  // Register in the catalog with a marketplace-root-relative source. This is the
-  // only string form the official schema accepts (it must match `^\./`); a bare
-  // directory name fails `claude plugin validate` even when pluginRoot is set.
+  // Register in the catalog with a marketplace-root-relative source: `./`
+  // paths are the only form every client resolves the same way (Copilot
+  // prefixes pluginRoot to all sources).
   const source = `./${path.relative(root, destDir).split(path.sep).join("/")}`;
   mp.plugins.push({ name, source, description, version: "0.1.0" });
   writeMarketplace(root, mp);

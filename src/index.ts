@@ -51,6 +51,10 @@ program
     "scaffold a standalone plugin (skill|command|agent|hook|mcp, or a template spec) in [dir] instead of a marketplace",
   )
   .option("-y, --yes", "non-interactive, accept defaults")
+  .option(
+    "--force",
+    "re-run init over an existing marketplace (keeps plugin entries; never overwrites README.md, AGENTS.md, CI or other existing files)",
+  )
   .action(async (dir, opts) => {
     await initCommand(dir, opts);
   });

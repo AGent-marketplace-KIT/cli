@@ -11,7 +11,6 @@ import {
   renderTeamSections,
 } from "../lib/agents.js";
 import {
-  DEFAULT_PLUGIN_ROOT,
   KEBAB_CASE_RE,
   MARKETPLACE_SCHEMA_URL,
   PLUGIN_TEMPLATES,
@@ -19,7 +18,7 @@ import {
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
 import {
-  copyTemplateDir,
+  agmkVersion,
   readJson,
   renderTemplate,
   templatesDir,
@@ -34,7 +33,16 @@ import {
   parseRemoteUrl,
   type RemoteInfo,
 } from "../lib/git.js";
-import type { Marketplace } from "../lib/marketplace.js";
+import {
+  type Marketplace,
+  marketplacePath,
+  type PluginEntry,
+} from "../lib/marketplace.js";
+import {
+  pluginManifestPath,
+  pluginTemplateVars,
+  scaffoldPlugin,
+} from "../lib/scaffold.js";
 import { resolveTemplate } from "../lib/templates.js";
 import { banner } from "../lib/theme.js";
 import { addPlugin } from "./add.js";
@@ -49,6 +57,12 @@ export interface InitOptions {
   agents?: string;
   yes?: boolean;
   /**
+   * Re-run init in a directory that already holds a marketplace. The catalog is
+   * rewritten (its plugin entries are kept); user-owned files are never
+   * overwritten either way (see writeIfAbsent).
+   */
+  force?: boolean;
+  /**
    * Scaffold a standalone plugin (no marketplace) instead. `true` when `--plugin`
    * is passed without a value (template is then prompted / defaults to skill);
    * a string is the chosen template spec.
@@ -56,11 +70,42 @@ export interface InitOptions {
   plugin?: string | boolean;
 }
 
-function titleCase(kebab: string): string {
-  return kebab
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+/** Lines every generated .gitignore contains. */
+const GITIGNORE_LINES = ["node_modules/", ".DS_Store", "*.log"];
+
+/**
+ * Write `content` unless the file exists, recording skipped paths. Used for the
+ * files `init` creates but must never overwrite once they exist, because the
+ * user may have edited them: README.md, AGENTS.md, examples/team-settings.json
+ * and the CI file.
+ */
+function writeIfAbsent(
+  root: string,
+  relPath: string,
+  content: string,
+  skipped: string[],
+): void {
+  const abs = path.join(root, relPath);
+  if (fs.existsSync(abs)) {
+    skipped.push(relPath);
+    return;
+  }
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+}
+
+/** Create .gitignore, or append only the lines an existing one is missing. */
+export function mergeGitignore(file: string, lines: string[]): void {
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, [...lines, ""].join("\n"));
+    return;
+  }
+  const current = fs.readFileSync(file, "utf8");
+  const present = new Set(current.split(/\r?\n/).map((l) => l.trim()));
+  const missing = lines.filter((l) => !present.has(l));
+  if (missing.length === 0) return;
+  const sep = current === "" || current.endsWith("\n") ? "" : "\n";
+  fs.writeFileSync(file, `${current}${sep}${missing.join("\n")}\n`);
 }
 
 function validateName(name: string): string | undefined {
@@ -86,13 +131,17 @@ function addArgument(remote: RemoteInfo | undefined): string {
   return remote.isGitHub && remote.slug ? remote.slug : remote.httpsUrl;
 }
 
-/** Build the extraKnownMarketplaces source object, forge-agnostic. */
+/**
+ * Build the extraKnownMarketplaces source object, forge-agnostic. Outside
+ * github.com the repository is a `git` source: for Claude Code a `url` source
+ * is a direct link to a marketplace.json file, not a repository.
+ */
 function teamSource(remote: RemoteInfo | undefined): string {
   const source =
     remote?.isGitHub && remote.slug
       ? { source: "github", repo: remote.slug }
       : {
-          source: "url",
+          source: "git",
           url: remote?.httpsUrl ?? "https://<git-host>/<owner>/<repo>.git",
         };
   return JSON.stringify(source, null, 2)
@@ -171,7 +220,7 @@ async function initPlugin(
   description = description || `TODO: describe what ${name} does.`;
 
   // Don't clobber an existing plugin (or marketplace) in the target dir.
-  const manifestPath = path.join(targetDir, ".claude-plugin", "plugin.json");
+  const manifestPath = pluginManifestPath(targetDir);
   if (fs.existsSync(manifestPath)) {
     p.log.error(`A plugin already exists here: ${manifestPath}`);
     process.exitCode = 1;
@@ -180,14 +229,10 @@ async function initPlugin(
 
   const s = p.spinner();
   s.start("Scaffolding plugin");
+  const dirExisted = fs.existsSync(targetDir);
   fs.mkdirSync(targetDir, { recursive: true });
 
-  const vars = {
-    pluginName: name,
-    pluginTitle: titleCase(name),
-    description,
-    authorName: opts.owner || "Unknown",
-  };
+  const vars = pluginTemplateVars(name, description, opts.owner || "Unknown");
 
   let resolved: ReturnType<typeof resolveTemplate>;
   try {
@@ -199,22 +244,21 @@ async function initPlugin(
     return;
   }
   try {
-    copyTemplateDir(resolved.dir, targetDir, vars);
+    scaffoldPlugin(resolved, targetDir, vars, {
+      overrideDescription: Boolean(opts.description),
+    });
+  } catch (err) {
+    // Leave no half-written plugin behind: drop the directory we created, or
+    // just the manifest when scaffolding into a directory that already existed.
+    if (dirExisted) fs.rmSync(manifestPath, { force: true });
+    else fs.rmSync(targetDir, { recursive: true, force: true });
+    s.stop("Scaffolding failed");
+    p.log.error((err as Error).message);
+    process.exitCode = 1;
+    return;
   } finally {
     if (resolved.cleanup)
       fs.rmSync(resolved.cleanup, { recursive: true, force: true });
-  }
-
-  // Remote/local templates may ship a plain plugin.json: force the chosen name.
-  if (!resolved.builtin && fs.existsSync(manifestPath)) {
-    try {
-      const manifest = readJson<Record<string, unknown>>(manifestPath);
-      manifest.name = name;
-      if (opts.description) manifest.description = description;
-      writeJson(manifestPath, manifest);
-    } catch {
-      p.log.warn("Template plugin.json could not be parsed; left as-is.");
-    }
   }
 
   // Make it its own repo so it can be pushed and referenced remotely — but only
@@ -224,10 +268,7 @@ async function initPlugin(
   if (standalone) {
     const gitignore = path.join(targetDir, ".gitignore");
     if (!fs.existsSync(gitignore)) {
-      fs.writeFileSync(
-        gitignore,
-        ["node_modules/", ".DS_Store", "*.log", ""].join("\n"),
-      );
+      fs.writeFileSync(gitignore, [...GITIGNORE_LINES, ""].join("\n"));
     }
     if (isGitAvailable()) {
       try {
@@ -268,6 +309,28 @@ export async function initCommand(
   }
 
   p.intro(banner("agmk init"));
+
+  // Never replace an existing catalog by accident: its entries would be lost.
+  const existingCatalogPath = marketplacePath(targetDir);
+  let existingPlugins: PluginEntry[] = [];
+  if (fs.existsSync(existingCatalogPath)) {
+    if (!opts.force) {
+      p.log.error(
+        `A marketplace already exists here: ${existingCatalogPath}\n` +
+          "Re-run with --force to rewrite its catalog header (plugin entries are kept; README.md, AGENTS.md, CI and other existing files are never overwritten).",
+      );
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const existing = readJson<Partial<Marketplace>>(existingCatalogPath);
+      if (Array.isArray(existing.plugins)) existingPlugins = existing.plugins;
+    } catch {
+      p.log.warn(
+        `${existingCatalogPath} is not valid JSON: it is replaced by a fresh catalog (--force).`,
+      );
+    }
+  }
 
   const defaultName = path
     .basename(targetDir)
@@ -410,19 +473,16 @@ export async function initCommand(
     metadata: {
       ...(description ? { description } : {}),
       version: "1.0.0",
-      pluginRoot: DEFAULT_PLUGIN_ROOT,
       targets,
     },
-    plugins: [],
+    plugins: existingPlugins,
   };
-  writeJson(
-    path.join(targetDir, ".claude-plugin", "marketplace.json"),
-    marketplace,
-  );
+  writeJson(existingCatalogPath, marketplace);
 
   // 2. Plugin root
   fs.mkdirSync(path.join(targetDir, "plugins"), { recursive: true });
-  fs.writeFileSync(path.join(targetDir, "plugins", ".gitkeep"), "");
+  const gitkeep = path.join(targetDir, "plugins", ".gitkeep");
+  if (!fs.existsSync(gitkeep)) fs.writeFileSync(gitkeep, "");
 
   // 3. README (install + team sections composed from the selected agents),
   //    AGENTS.md, and a team-settings example.
@@ -430,6 +490,7 @@ export async function initCommand(
   const mktArg = addArgument(remote);
   const teamBlock = teamSource(remote);
   const vars = {
+    agmkVersion: agmkVersion(),
     marketplaceName: name,
     description: desc,
     addArgument: mktArg,
@@ -437,41 +498,46 @@ export async function initCommand(
     installSections: renderInstallSections(targets, mktArg, name),
     teamSections: renderTeamSections(targets, teamBlock, name),
   };
-  fs.writeFileSync(
-    path.join(targetDir, "README.md"),
+  //    These files are only created, never replaced.
+  const skipped: string[] = [];
+  writeIfAbsent(
+    targetDir,
+    "README.md",
     renderTemplate(marketplaceTpl("README.md.tpl"), vars),
+    skipped,
   );
-  fs.writeFileSync(
-    path.join(targetDir, "AGENTS.md"),
+  writeIfAbsent(
+    targetDir,
+    "AGENTS.md",
     renderAgentsMd(name, desc, targets),
+    skipped,
   );
-  const exampleDir = path.join(targetDir, "examples");
-  fs.mkdirSync(exampleDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(exampleDir, "team-settings.json"),
+  writeIfAbsent(
+    targetDir,
+    "examples/team-settings.json",
     renderTemplate(marketplaceTpl("team-settings.json.tpl"), vars),
+    skipped,
   );
 
   // 4. CI
   if (ci === "github") {
-    const wfDir = path.join(targetDir, ".github", "workflows");
-    fs.mkdirSync(wfDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(wfDir, "validate.yml"),
+    writeIfAbsent(
+      targetDir,
+      ".github/workflows/validate.yml",
       renderTemplate(marketplaceTpl("github-validate.yml.tpl"), vars),
+      skipped,
     );
   } else if (ci === "gitlab") {
-    fs.writeFileSync(
-      path.join(targetDir, ".gitlab-ci.yml"),
+    writeIfAbsent(
+      targetDir,
+      ".gitlab-ci.yml",
       renderTemplate(marketplaceTpl("gitlab-ci.yml.tpl"), vars),
+      skipped,
     );
   }
 
-  // 5. .gitignore + git init
-  fs.writeFileSync(
-    path.join(targetDir, ".gitignore"),
-    ["node_modules/", ".DS_Store", "*.log", ""].join("\n"),
-  );
+  // 5. .gitignore (existing: only the missing lines are appended) + git init
+  mergeGitignore(path.join(targetDir, ".gitignore"), GITIGNORE_LINES);
   if (gitAvailable && !isGitRepo(targetDir)) {
     try {
       gitInit(targetDir);
@@ -481,6 +547,17 @@ export async function initCommand(
   }
 
   s.stop("Marketplace scaffolded");
+
+  if (existingPlugins.length > 0) {
+    p.log.info(
+      `Kept the ${existingPlugins.length} existing plugin entr${existingPlugins.length === 1 ? "y" : "ies"} of the catalog.`,
+    );
+  }
+  if (skipped.length > 0) {
+    p.log.warn(
+      `Existing file(s) left untouched (not overwritten):\n  ${skipped.join("\n  ")}`,
+    );
+  }
 
   // 6. Optional starter plugin
   if (!opts.yes) {

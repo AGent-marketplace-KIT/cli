@@ -166,6 +166,22 @@ export async function validateCommand(
       }
     }
 
+    // 3b. Copilot prefixes metadata.pluginRoot to every source, so with `./`
+    // sources it looks for plugins/plugins/<name> and the install fails.
+    const stringSources = (mp.plugins ?? [])
+      .map((e) => e.source)
+      .filter((src): src is string => typeof src === "string");
+    if (
+      mp.metadata?.pluginRoot !== undefined &&
+      stringSources.every((src) => src.startsWith("./"))
+    ) {
+      findings.push({
+        level: "warn",
+        message:
+          "metadata.pluginRoot is prefixed by Copilot to every source; remove it if your sources start with `./`.",
+      });
+    }
+
     // 4. Distribution footgun: relative sources only resolve for Git-based
     // distribution (the nominal case) — informational, not a warning.
     const hasRelative = (mp.plugins ?? []).some(

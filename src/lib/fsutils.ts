@@ -18,6 +18,14 @@ export function templatesDir(): string {
   return path.join(packageRoot(), "templates");
 }
 
+/** Exact version of the running agmk package (from its package.json). */
+export function agmkVersion(): string {
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(packageRoot(), "package.json"), "utf8"),
+  ) as { version: string };
+  return pkg.version;
+}
+
 export type TemplateVars = Record<string, string>;
 
 /** Replace {{key}} placeholders. Unknown keys are left untouched. */
@@ -31,6 +39,8 @@ export function renderTemplate(content: string, vars: TemplateVars): string {
  * Recursively copy a template directory, rendering placeholders in both
  * file contents and file/directory names. Files ending in `.tpl` are
  * rendered and the suffix stripped; everything else is copied verbatim.
+ * Shell scripts (`*.sh`) are always made executable, even when the source lost
+ * its mode bits (npm tarball, Windows checkout, filesystem without modes).
  */
 export function copyTemplateDir(
   srcDir: string,
@@ -50,15 +60,21 @@ export function copyTemplateDir(
       const destPath = path.join(destDir, renderedName.slice(0, -4));
       const content = renderTemplate(fs.readFileSync(srcPath, "utf8"), vars);
       fs.writeFileSync(destPath, content, { mode: fs.statSync(srcPath).mode });
+      ensureExecutableScript(destPath);
       written.push(destPath);
     } else {
       const destPath = path.join(destDir, renderedName);
       fs.copyFileSync(srcPath, destPath);
       fs.chmodSync(destPath, fs.statSync(srcPath).mode);
+      ensureExecutableScript(destPath);
       written.push(destPath);
     }
   }
   return written;
+}
+
+function ensureExecutableScript(destPath: string): void {
+  if (destPath.endsWith(".sh")) fs.chmodSync(destPath, 0o755);
 }
 
 export function readJson<T>(filePath: string): T {

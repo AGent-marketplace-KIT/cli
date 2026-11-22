@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import * as p from "@clack/prompts";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { type PluginEntry, writeMarketplace } from "../lib/marketplace.js";
 import { validateCommand } from "./validate.js";
@@ -21,7 +22,15 @@ afterAll(() => {
 });
 afterEach(() => {
   process.exitCode = 0;
+  vi.restoreAllMocks();
 });
+
+/** Messages passed to p.log.warn while running `fn`. */
+async function warningsOf(fn: () => Promise<void>): Promise<string[]> {
+  const warn = vi.spyOn(p.log, "warn").mockImplementation(() => {});
+  await fn();
+  return warn.mock.calls.map((c) => String(c[0]));
+}
 
 function newMarketplace(plugins: PluginEntry[] = []): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-validate-"));
@@ -62,5 +71,31 @@ describe("validateCommand", () => {
     const root = newMarketplace([{ name: "gone", source: "./plugins/gone" }]);
     await validateCommand(root);
     expect(process.exitCode).toBe(1);
+  });
+});
+
+describe("validateCommand — metadata.pluginRoot (B2)", () => {
+  function withPlugin(root: string, name: string): void {
+    const dir = path.join(root, "plugins", name, ".claude-plugin");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ name }));
+  }
+
+  it("warns when pluginRoot is set and every source starts with ./", async () => {
+    const root = newMarketplace([
+      { name: "a", source: "./plugins/a" },
+      { name: "r", source: { source: "github", repo: "o/r" } },
+    ]);
+    withPlugin(root, "a");
+    const warnings = await warningsOf(() => validateCommand(root));
+    expect(warnings.some((w) => w.includes("metadata.pluginRoot"))).toBe(true);
+    expect(process.exitCode).not.toBe(1);
+  });
+
+  it("does not warn while a source still relies on pluginRoot (bare name)", async () => {
+    const root = newMarketplace([{ name: "a", source: "a" }]);
+    withPlugin(root, "a");
+    const warnings = await warningsOf(() => validateCommand(root));
+    expect(warnings.some((w) => w.includes("metadata.pluginRoot"))).toBe(false);
   });
 });
