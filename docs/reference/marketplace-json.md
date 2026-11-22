@@ -20,10 +20,9 @@ manage (then run [`agmk sync`](../commands/sync.md)).
     "name": "Ada Lovelace",
     "email": "ada@example.com"
   },
+  "description": "A curated collection of agent plugins.",
   "metadata": {
-    "description": "A curated collection of agent plugins.",
-    "version": "1.0.0",
-    "targets": ["claude-code", "copilot", "codex", "cursor"]
+    "version": "1.0.0"
   },
   "plugins": [
     // local plugin — files committed under plugins/<name>/
@@ -43,6 +42,9 @@ manage (then run [`agmk sync`](../commands/sync.md)).
 }
 ```
 
+agmk's own settings (plugin root, target agents) are not in the catalog: they
+live in [`agmk.json`](agmk-json.md).
+
 ## Top-level fields
 
 | Field | Type | Notes |
@@ -50,17 +52,19 @@ manage (then run [`agmk sync`](../commands/sync.md)).
 | `$schema` | string | The marketplace schema URL. Set by `init`. |
 | `name` | string | Marketplace name, kebab-case. Not a [reserved name](../guides/create-a-marketplace.md#reserved-names). |
 | `owner` | object | `{ name, email?, url? }`. |
+| `description` | string | Marketplace description (where Claude Code reads it). `init` writes it here. |
 | `metadata` | object | See below. |
-| `plugins` | array | Catalog entries. Sorted by name on every `sync`. |
+| `plugins` | array | Catalog entries. `sync` keeps their order and appends new plugins at the end. |
+| `renames` | object | Optional. `agmk repair --unsafe` records a removed orphan entry as `"<name>": null`. |
 
 ### `metadata`
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| `description` | string | Human description. |
+| `description` | string | Legacy location of the description (still read as a fallback). |
 | `version` | string | Marketplace version. `init` starts at `1.0.0`. |
 | `pluginRoot` | string | Where local plugins live. Default `./plugins`. **Not written by `init`**: Copilot prefixes it to every source, so `./plugins/x` becomes `plugins/plugins/x` and the install fails. Remove it if all your sources start with `./` (`agmk validate` warns). |
-| `targets` | string[] | Target agent ids. Drives which registries `build` generates and the docs `init` writes. |
+| `targets` | string[] | **Legacy** (agmk ≤ 0.10): now in [`agmk.json`](agmk-json.md). Still read when `agmk.json` does not set it; `claude plugin validate --strict` rejects it, and `agmk repair --apply` moves it. |
 
 ## Plugin entries
 

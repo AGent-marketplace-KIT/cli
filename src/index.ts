@@ -21,7 +21,7 @@ const program = new Command();
 program
   .name("agmk")
   .description(
-    "Scaffold and manage plugin marketplaces for Claude Code and GitHub Copilot, distributed via any Git host.",
+    "Scaffold, manage and repair plugin marketplaces for AI coding agents (Claude Code, GitHub Copilot, OpenAI Codex, Cursor, and Agent Plugins clients), distributed via any Git host.",
   )
   .version(version)
   // Brand the top of `--help` / bare invocation with the monolith logo.

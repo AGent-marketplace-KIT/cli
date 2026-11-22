@@ -1,7 +1,8 @@
 ---
 description: >-
   Scaffold and manage plugin marketplaces for Claude Code, GitHub Copilot,
-  OpenAI Codex, and Cursor — distributed through any Git host.
+  OpenAI Codex and Cursor, with portable Agent Plugins for VS Code, Kiro and
+  Antigravity — distributed through any Git host.
 ---
 
 # Introduction
@@ -24,25 +25,28 @@ Gitea, or a self-hosted server.
 
 Think of it as **`ng` for Angular, but for agent plugin marketplaces**: `init`
 gives you a push-ready repository, and `add` / `build` / `sync` / `bump` /
-`validate` cover the whole life of the project afterwards.
+`validate` / `repair` cover the whole life of the project afterwards.
 
 > agmk is an unofficial community tool, not affiliated with Anthropic, GitHub,
 > OpenAI, or Cursor.
 
 ## What it does
 
-* 🧩 **Multi-agent** — one repository serves Claude Code, GitHub Copilot, OpenAI
-  Codex, and Cursor.
+* 🧩 **Multi-agent** — one repository serves Claude Code, GitHub Copilot and
+  OpenAI Codex natively, Cursor through a generated registry, and VS Code, Kiro
+  and Antigravity through [portable plugins](guides/portable-plugins.md).
 * 🌐 **Forge-agnostic** — distribute via any Git host with a plain `git push`.
 * 📁 **One source of truth** — a single `.claude-plugin/marketplace.json`;
   generated registries derive from it and never drift.
 * 🔁 **Full lifecycle** — `init`, `add`, `build`, `sync`, `bump`, `validate`,
-  `list`.
+  `repair`, `list`.
+* 🩺 **Self-repairing** — [`agmk repair`](commands/repair.md) fixes known
+  problems with deterministic rules, including what agmk ≤ 0.10 generated wrong.
 * 🔗 **Reference, vendor, or scaffold** — catalog a remote plugin *by reference*
   (no clone), *vendor* a template into your repo, or *scaffold* from a built-in
   template.
-* ✅ **CI-ready** — generated GitHub Actions / GitLab CI with `validate` +
-  `build --check` gates.
+* ✅ **CI-ready** — generated GitHub Actions / GitLab CI, pinned to the exact
+  agmk version, with `repair --check` + `build --check` gates.
 
 ## How the pieces fit
 
@@ -53,18 +57,23 @@ agmk init · add · bump · sync
 .claude-plugin/marketplace.json   ← the canonical catalog
       + plugins/<name>/
         │
-        ├─ read as-is ─────────────►  Claude Code · GitHub Copilot   (native)
+        ├─ read as is ─────────────►  Claude Code · Copilot · Codex   (native)
         │
-        └─ agmk build ────────────►  OpenAI Codex · Cursor          (generated registry)
+        ├─ agmk build ────────────►  Cursor                          (generated registry)
+        │
+        └─ root plugin.json ──────►  VS Code · Kiro · Antigravity    (portable plugins)
                                           │
                                           ▼
                                     git push → any forge → consumers install
 ```
 
-* **Native agents** (Claude Code, GitHub Copilot) read the catalog directly —
-  push the repo and it installs.
-* **Generated-registry agents** (Codex, Cursor) install from their own committed
-  registry, which `agmk build` derives from the same catalog.
+* **Native agents** (Claude Code, GitHub Copilot, OpenAI Codex) read the catalog
+  directly — push the repo and it installs.
+* **Generated-registry agents** (Cursor, and Codex for `github` sources) install
+  from their own committed registry, which `agmk build` derives from the same
+  catalog.
+* **Agent Plugins clients** (VS Code, Kiro, Antigravity) install portable
+  plugins — see [Portable plugins](guides/portable-plugins.md).
 
 ## Where to go next
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 — Unreleased
+## 0.11.0 — 2026-11-22
 
 ### Migration
 After the update, run `npx @agmkit/cli@0.11.0 repair --apply` in your marketplace, then review the diff (`git diff`) before committing. It fixes what agmk ≤ 0.10.0 generated wrong — invalid `plugin.json` and frontmatters, non-executable hook scripts, `npx agmk` in CI, `metadata.pluginRoot`/`metadata.targets`, `"source": "url"` team settings — and regenerates stale registries.
@@ -18,6 +18,7 @@ After the update, run `npx @agmkit/cli@0.11.0 repair --apply` in your marketplac
 - **Portable plugins (Agent Plugins 1.0.0).** The `skill` and `mcp` templates now also produce a root `plugin.json` (and, for `mcp`, an `mcp.json`) following the [Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) standard, read by Copilot, Cursor, Codex, VS Code, Kiro and Antigravity, next to the Claude Code files. `command`, `agent` and `hook` plugins get none (Copilot would drop their components). `.claude-plugin/plugin.json` stays the source of truth: `sync` and `bump` refresh an existing root manifest, never create one. `--no-portable` (on `add` and `init --plugin`) opts out. Templates may ship only an Agent Plugins `plugin.json`; the Claude manifest is generated from it, and `sync` picks up such plugins.
 - **Offline validation** in `agmk validate`, with the Agent Plugins 1.0.0 schemas embedded in the package (Apache-2.0, see `schemas/agent-plugins/NOTICE`; never downloaded): root `plugin.json` and `mcp.json` against the schemas and their versions, portability, strict-YAML frontmatters, Agent Skills rules (`name` = directory, `description` ≤ 1 024 characters) and executable hook scripts (on disk and in the git index). `claude plugin validate` now also runs on each local plugin.
 - New runtime dependencies: `ajv` and `yaml`.
+- Documentation: new pages for [`agmk repair`](docs/commands/repair.md), [`agmk.json`](docs/reference/agmk-json.md), [portable plugins](docs/guides/portable-plugins.md) and [upgrading with `agmk repair`](docs/guides/upgrade-with-repair.md); the agent tables (README, `docs/reference/target-agents.md`, `docs/getting-started/concepts.md`) follow the new tiers.
 
 ### Changed
 - **`agmk build` now builds from the catalog, not from the folders on disk** (B7). The Codex registry lists every catalog entry in catalog order — remote `github` sources are converted to `url` sources Codex supports, `url`/`git-subdir`/`npm` are kept — so Codex, which reads `.agents/plugins/marketplace.json` first, no longer loses the remote plugins. The Cursor registry lists the local plugins and names, on every build, each remote entry it leaves out. A plugin folder that is not in the catalog is no longer built (`sync` adds it).

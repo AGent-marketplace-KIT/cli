@@ -1,7 +1,7 @@
 {
   "name": "@agmkit/cli",
-  "version": "0.10.1",
-  "description": "Scaffold and manage plugin marketplaces for AI coding agents — Claude Code, GitHub Copilot, OpenAI Codex and Cursor — from one canonical catalog, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, build per-agent registries, sync, validate, bump.",
+  "version": "0.11.0",
+  "description": "Scaffold, manage and repair plugin marketplaces for AI coding agents — Claude Code, GitHub Copilot and OpenAI Codex natively, Cursor through a generated registry, and VS Code, Kiro and Antigravity through portable Agent Plugins — from one canonical catalog, distributed via any Git host (GitHub, GitLab, Bitbucket, Gitea, self-hosted). Init, add plugins from built-in or remote templates, build per-agent registries, sync, validate offline, repair, bump.",
   "license": "MIT",
   "author": "fair3n <fairen.dev@gmail.com>",
   "repository": {
@@ -51,7 +51,11 @@
     "scaffold",
     "cli",
     "generator",
-    "agentic"
+    "agentic",
+    "agent-plugins",
+    "vscode",
+    "kiro",
+    "antigravity"
   ],
   "dependencies": {
     "@clack/prompts": "^0.11.0",

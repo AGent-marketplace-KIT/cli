@@ -34,13 +34,17 @@ agmk init [dir] [options]
 | `--force` | Re-run over an existing marketplace. The catalog header is rewritten and its plugin entries are kept; existing files are never overwritten (see below). |
 
 Known agent ids for `--agents`: `claude-code`, `copilot`, `codex`, `cursor`,
-`gemini`, `opencode`, `windsurf`, `kiro`. Unknown ids are ignored with a warning.
+`vscode`, `kiro`, `antigravity`, `opencode`, `windsurf` (see
+[Target agents](../reference/target-agents.md)). `gemini` is a deprecated alias
+of `antigravity`. Unknown ids are ignored with a warning. `--email` must be an
+address Copilot accepts (a TLD of at least 2 characters), or `init` stops.
 
 ## What it scaffolds (marketplace mode)
 
 ```
 <dir>/
-├── .claude-plugin/marketplace.json   # $schema, name, owner, metadata{version:"1.0.0", targets}, plugins:[]
+├── .claude-plugin/marketplace.json   # $schema, name, owner, description, metadata{version:"1.0.0"}, plugins:[]
+├── agmk.json                         # agmk's settings: pluginRoot, targets
 ├── plugins/.gitkeep
 ├── README.md                         # install + team sections composed from --agents
 ├── AGENTS.md                         # repo context for agents

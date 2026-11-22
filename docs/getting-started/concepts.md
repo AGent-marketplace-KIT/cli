@@ -92,12 +92,15 @@ init ──► add ──► (build) ──► validate ──► git push
 
 * **`init`** scaffolds the repository.
 * **`add`** registers a plugin (local or remote).
-* **`build`** generates tier-2 registries (Codex/Cursor).
+* **`build`** generates the registries of Cursor (and Codex, for `github`
+  sources).
 * **`sync`** reconciles the catalog with what is on disk and refreshes generated
   docs/registries.
 * **`bump`** versions a local plugin from its commits and updates everything
   downstream.
 * **`validate`** gates the catalog for CI.
+* **`repair`** detects and fixes known problems (`--apply`), and is the CI gate
+  of generated marketplaces (`--check`).
 * **`list`** shows the built-in templates.
 
 Every command has its own page in the [Command reference](../commands/README.md).
