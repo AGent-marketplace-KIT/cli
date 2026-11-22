@@ -1,6 +1,10 @@
 import path from "node:path";
-import { DEFAULT_PLUGIN_ROOT } from "./constants.js";
-import type { LocalPlugin, Marketplace } from "./marketplace.js";
+import type { AgmkConfig } from "./config.js";
+import {
+  type LocalPlugin,
+  type Marketplace,
+  marketplaceDescription,
+} from "./marketplace.js";
 
 export interface GeneratedFile {
   /** Path relative to the marketplace root. */
@@ -10,17 +14,17 @@ export interface GeneratedFile {
 
 export interface BuildContext {
   mp: Marketplace;
+  config: AgmkConfig;
   plugins: LocalPlugin[];
 }
 
 /** pluginRoot as a leading-"./"-free posix segment, e.g. "plugins". */
-function pluginRootRel(mp: Marketplace): string {
-  const raw = mp.metadata?.pluginRoot ?? DEFAULT_PLUGIN_ROOT;
-  return raw.replace(/^\.\//, "").replace(/\/+$/, "");
+function pluginRootRel(config: AgmkConfig): string {
+  return config.pluginRoot.replace(/^\.\//, "").replace(/\/+$/, "");
 }
 
-function sourcePath(mp: Marketplace, dirName: string): string {
-  return `./${path.posix.join(pluginRootRel(mp), dirName)}`;
+function sourcePath(config: AgmkConfig, dirName: string): string {
+  return `./${path.posix.join(pluginRootRel(config), dirName)}`;
 }
 
 function json(value: unknown): string {
@@ -39,23 +43,23 @@ function manifestCopy(local: LocalPlugin): string {
  * @see https://github.com/ai-plugin-marketplace/template
  */
 export function generateCursor(ctx: BuildContext): GeneratedFile[] {
-  const { mp, plugins } = ctx;
+  const { mp, config, plugins } = ctx;
+  const description = marketplaceDescription(mp);
+  const version = mp.metadata?.version;
   const registry = {
     name: mp.name,
     owner: mp.owner,
-    ...(mp.metadata
+    ...(description || version
       ? {
           metadata: {
-            ...(mp.metadata.description
-              ? { description: mp.metadata.description }
-              : {}),
-            ...(mp.metadata.version ? { version: mp.metadata.version } : {}),
+            ...(description ? { description } : {}),
+            ...(version ? { version } : {}),
           },
         }
       : {}),
     plugins: plugins.map((p) => ({
       name: p.manifest.name || p.dirName,
-      source: sourcePath(mp, p.dirName),
+      source: sourcePath(config, p.dirName),
     })),
   };
   const files: GeneratedFile[] = [
@@ -67,7 +71,7 @@ export function generateCursor(ctx: BuildContext): GeneratedFile[] {
   for (const p of plugins) {
     files.push({
       relPath: path.posix.join(
-        pluginRootRel(mp),
+        pluginRootRel(config),
         p.dirName,
         ".cursor-plugin",
         "plugin.json",
@@ -85,12 +89,12 @@ export function generateCursor(ctx: BuildContext): GeneratedFile[] {
  * @see https://developers.openai.com/codex/plugins/build
  */
 export function generateCodex(ctx: BuildContext): GeneratedFile[] {
-  const { mp, plugins } = ctx;
+  const { mp, config, plugins } = ctx;
   const registry = {
     name: mp.name,
     plugins: plugins.map((p) => ({
       name: p.manifest.name || p.dirName,
-      source: { source: "local", path: sourcePath(mp, p.dirName) },
+      source: { source: "local", path: sourcePath(config, p.dirName) },
       policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
       category: "Productivity",
     })),
@@ -104,7 +108,7 @@ export function generateCodex(ctx: BuildContext): GeneratedFile[] {
   for (const p of plugins) {
     files.push({
       relPath: path.posix.join(
-        pluginRootRel(mp),
+        pluginRootRel(config),
         p.dirName,
         ".codex-plugin",
         "plugin.json",

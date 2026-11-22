@@ -8,8 +8,13 @@ import {
   TIER2_GENERATORS,
   TIER2_ROOT_REGISTRY,
 } from "../lib/build-targets.js";
+import { type AgmkConfig, readConfig } from "../lib/config.js";
+import { writeFileIfChanged } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
+  isPluginError,
+  type LocalPlugin,
+  type LocalPluginError,
   type Marketplace,
   readMarketplace,
   scanLocalPlugins,
@@ -23,7 +28,7 @@ export interface BuildOptions {
 }
 
 function resolveTargets(
-  mp: Marketplace,
+  config: AgmkConfig,
   requested: string | undefined,
 ): {
   ids: string[];
@@ -41,23 +46,41 @@ function resolveTargets(
     }
     return { ids, unknown };
   }
-  // Default: the tier-2 targets recorded in metadata.targets.
-  const ids = (mp.metadata?.targets ?? []).filter(isTier2Buildable);
+  // Default: the tier-2 targets of the configuration (agmk.json).
+  const ids = config.targets.filter(isTier2Buildable);
   return { ids, unknown: [] };
+}
+
+interface ComputedFiles {
+  files: GeneratedFile[];
+  /** Plugins skipped because their manifest could not be read. */
+  errors: LocalPluginError[];
 }
 
 function computeFiles(
   root: string,
   mp: Marketplace,
+  config: AgmkConfig,
   ids: string[],
-): GeneratedFile[] {
-  const ctx: BuildContext = { mp, plugins: scanLocalPlugins(root, mp) };
+): ComputedFiles {
+  const reads = scanLocalPlugins(root, config);
+  const plugins = reads.filter((r): r is LocalPlugin => !isPluginError(r));
+  const errors = reads.filter(isPluginError);
+  const ctx: BuildContext = { mp, config, plugins };
   const files: GeneratedFile[] = [];
   for (const id of ids) {
     const gen = TIER2_GENERATORS[id];
     if (gen) files.push(...gen(ctx));
   }
-  return files;
+  return { files, errors };
+}
+
+function reportErrors(errors: LocalPluginError[]): void {
+  if (errors.length === 0) return;
+  p.log.error(
+    `${errors.length} plugin(s) skipped, manifest unreadable:\n  ${errors.map((e) => `✗ ${e.dirName}: ${e.error}`).join("\n  ")}`,
+  );
+  process.exitCode = 1;
 }
 
 export async function buildCommand(
@@ -73,7 +96,8 @@ export async function buildCommand(
     return;
   }
   const mp = readMarketplace(root);
-  const { ids, unknown } = resolveTargets(mp, opts.targets);
+  const config = readConfig(root, mp);
+  const { ids, unknown } = resolveTargets(config, opts.targets);
 
   if (unknown.length > 0) {
     p.log.warn(
@@ -89,7 +113,8 @@ export async function buildCommand(
     return;
   }
 
-  const files = computeFiles(root, mp, ids);
+  const { files, errors } = computeFiles(root, mp, config, ids);
+  reportErrors(errors);
 
   if (opts.check) {
     const drift: string[] = [];
@@ -140,17 +165,22 @@ export async function buildCommand(
  * Called by `sync` so that, once a user has opted into a target via `agmk build`,
  * the generated registries never drift as plugins are added or bumped.
  */
-export function refreshBuiltTargets(root: string, mp: Marketplace): string[] {
-  const built = (mp.metadata?.targets ?? [])
+export function refreshBuiltTargets(
+  root: string,
+  mp: Marketplace,
+): { ids: string[]; written: string[] } {
+  const config = readConfig(root, mp);
+  const built = config.targets
     .filter(isTier2Buildable)
     // biome-ignore lint/style/noNonNullAssertion: isTier2Buildable guarantees the registry entry exists
     .filter((id) => fs.existsSync(path.join(root, TIER2_ROOT_REGISTRY[id]!)));
-  if (built.length === 0) return [];
-  const files = computeFiles(root, mp, built);
+  if (built.length === 0) return { ids: [], written: [] };
+  // Unreadable manifests are reported by the caller (sync).
+  const { files } = computeFiles(root, mp, config, built);
+  const written: string[] = [];
   for (const f of files) {
     const abs = path.join(root, f.relPath);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, f.content);
+    if (writeFileIfChanged(abs, f.content)) written.push(abs);
   }
-  return built;
+  return { ids: built, written };
 }

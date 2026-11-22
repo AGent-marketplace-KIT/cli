@@ -1,7 +1,9 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { addPlugin } from "./add.js";
 import { initCommand } from "./init.js";
 
 const tmpDirs: string[] = [];
@@ -219,4 +221,73 @@ describe("initCommand --plugin — user input is escaped (B3)", () => {
     expect(manifest.description).toBe(description);
     expect(manifest.author.name).toBe(owner);
   });
+});
+
+describe("initCommand — agmk.json (lot 2)", () => {
+  it("writes agmk settings to agmk.json, not to the catalog", async () => {
+    const dir = tmp();
+    await initCommand(dir, {
+      yes: true,
+      name: "mk",
+      description: "My plugins",
+      agents: "claude-code,codex",
+    });
+    const mp = JSON.parse(read(dir, ".claude-plugin", "marketplace.json"));
+    expect(mp.metadata).toEqual({ version: "1.0.0" });
+    expect(mp.description).toBe("My plugins");
+    expect(JSON.parse(read(dir, "agmk.json"))).toEqual({
+      pluginRoot: "./plugins",
+      targets: ["claude-code", "codex"],
+    });
+  });
+
+  it("rejects an invalid --email", async () => {
+    const dir = tmp();
+    await initCommand(dir, { yes: true, name: "mk", email: "a@b.c" });
+    expect(process.exitCode).toBe(1);
+    expect(fs.existsSync(path.join(dir, ".claude-plugin"))).toBe(false);
+  });
+
+  it("rejects a reserved marketplace name variant", async () => {
+    const dir = tmp();
+    await initCommand(dir, { yes: true, name: "claudeai-tools" });
+    expect(process.exitCode).toBe(1);
+  });
+
+  const claude = (() => {
+    try {
+      execFileSync("claude", ["--version"], { stdio: "ignore" });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  it.skipIf(!claude)(
+    claude
+      ? "generates a catalog that passes `claude plugin validate --strict` once it has a plugin"
+      : "passes `claude plugin validate --strict` (skipped: `claude` CLI not found in PATH)",
+    async () => {
+      const dir = tmp();
+      await initCommand(dir, {
+        yes: true,
+        name: "mk",
+        owner: "Ada",
+        email: "ada@example.com",
+        description: "My plugins",
+        agents: "claude-code,copilot,codex,cursor",
+      });
+      // An empty catalog always warns ("Marketplace has no plugins defined").
+      await addPlugin(dir, "skill", "s", {
+        description: "Does S.",
+        interactive: false,
+      });
+      const out = execFileSync(
+        "claude",
+        ["plugin", "validate", dir, "--strict"],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      ).toString();
+      expect(out).not.toMatch(/warning/i);
+    },
+    60_000,
+  );
 });

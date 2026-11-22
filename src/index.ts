@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import * as p from "@clack/prompts";
 import { Command } from "commander";
 import { addPlugin } from "./commands/add.js";
 import { buildCommand } from "./commands/build.js";
@@ -7,6 +8,7 @@ import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
 import { syncCommand } from "./commands/sync.js";
 import { validateCommand } from "./commands/validate.js";
+import { UserError } from "./lib/fsutils.js";
 import { logo } from "./lib/theme.js";
 
 const { version } = JSON.parse(
@@ -135,7 +137,7 @@ program
   )
   .option(
     "--target <list>",
-    "comma-separated tier-2 targets (default: those in metadata.targets)",
+    "comma-separated tier-2 targets (default: the tier-2 targets of agmk.json)",
   )
   .option(
     "--check",
@@ -156,6 +158,9 @@ program
   });
 
 program.parseAsync().catch((err) => {
-  console.error(err);
+  // Expected failures (invalid JSON with its position, bad config…) are shown
+  // as a plain message; anything else is a bug and keeps its stack trace.
+  if (err instanceof UserError) p.log.error(err.message);
+  else console.error(err);
   process.exit(1);
 });

@@ -80,13 +80,16 @@ export function parseRemoteUrl(raw: string): RemoteInfo | undefined {
   }
   if (!host || !repoPath) return undefined;
 
+  // An ssh:// port (e.g. 2222) is the SSH daemon's, never the web server's:
+  // it must not leak into the https URL.
   const bareHost = host.replace(/:\d+$/, "");
   const segments = repoPath.split("/").filter(Boolean);
   const slug =
     segments.length === 2 ? `${segments[0]}/${segments[1]}` : undefined;
+  const httpsHost = raw.startsWith("ssh://") ? bareHost : host;
 
   return {
-    httpsUrl: `https://${host}/${repoPath}.git`,
+    httpsUrl: `https://${httpsHost}/${repoPath}.git`,
     host: bareHost,
     slug,
     isGitHub: bareHost === "github.com",

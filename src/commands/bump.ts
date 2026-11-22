@@ -2,11 +2,13 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
-import { MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE } from "../lib/constants.js";
+import { readConfig } from "../lib/config.js";
 import { prependChangelogEntry, renderChangelogEntry } from "../lib/docs.js";
 import { readJson, writeJson } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
+  isPluginError,
+  type LocalPlugin,
   type PluginManifest,
   readMarketplace,
   scanLocalPlugins,
@@ -127,7 +129,17 @@ export async function bumpCommand(
     return;
   }
   const mp = readMarketplace(root);
-  const locals = scanLocalPlugins(root, mp);
+  const reads = scanLocalPlugins(root, readConfig(root, mp));
+  const locals = reads.filter((r): r is LocalPlugin => !isPluginError(r));
+  const unreadable = reads.filter(isPluginError);
+  if (unreadable.length > 0) {
+    // Reported up front, then skipped: they cannot be bumped, but they must
+    // not prevent bumping the others. The command still exits with code 1.
+    p.log.error(
+      `${unreadable.length} plugin(s) skipped, manifest unreadable:\n  ${unreadable.map((e) => `✗ ${e.dirName}: ${e.error}`).join("\n  ")}`,
+    );
+    process.exitCode = 1;
+  }
   if (locals.length === 0) {
     p.log.error("No local plugins found under the plugin root.");
     process.exitCode = 1;
@@ -209,11 +221,7 @@ export async function bumpCommand(
     return;
   }
 
-  const manifestPath = path.join(
-    local.dir,
-    MARKETPLACE_DIR,
-    PLUGIN_MANIFEST_FILE,
-  );
+  const manifestPath = local.manifestPath;
   const manifest = readJson<PluginManifest>(manifestPath);
   manifest.version = next;
   writeJson(manifestPath, manifest);
@@ -233,15 +241,20 @@ export async function bumpCommand(
     prependChangelogEntry(existingChangelog, entry),
   );
 
-  // Propagate to catalog + README + AGENTS.md.
-  await syncCommand(root, { quiet: true });
+  // Propagate to catalog + README + AGENTS.md (+ built registries).
+  const synced = await syncCommand(root, { quiet: true });
 
   p.log.success(`${name}: ${current} -> ${success(next)} (${level})`);
 
   if (opts.tag) {
+    // Stage and commit only what this command wrote: unrelated work in
+    // progress (staged or not) must not end up in the release commit.
+    const files = [
+      ...new Set([manifestPath, changelogPath, ...(synced?.written ?? [])]),
+    ].map((f) => path.relative(root, f));
     try {
-      git(root, ["add", "-A"]);
-      git(root, ["commit", "-m", `chore(release): ${tagName}`]);
+      git(root, ["add", "--", ...files]);
+      git(root, ["commit", "-m", `chore(release): ${tagName}`, "--", ...files]);
       git(root, ["tag", tagName]);
       p.log.success(
         `Committed and tagged ${indigo(tagName)} — push with: git push --follow-tags`,

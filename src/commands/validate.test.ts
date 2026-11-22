@@ -88,7 +88,7 @@ describe("validateCommand — metadata.pluginRoot (B2)", () => {
     ]);
     withPlugin(root, "a");
     const warnings = await warningsOf(() => validateCommand(root));
-    expect(warnings.some((w) => w.includes("metadata.pluginRoot"))).toBe(true);
+    expect(warnings.some((w) => w.includes("prefixed by Copilot"))).toBe(true);
     expect(process.exitCode).not.toBe(1);
   });
 
@@ -96,6 +96,75 @@ describe("validateCommand — metadata.pluginRoot (B2)", () => {
     const root = newMarketplace([{ name: "a", source: "a" }]);
     withPlugin(root, "a");
     const warnings = await warningsOf(() => validateCommand(root));
-    expect(warnings.some((w) => w.includes("metadata.pluginRoot"))).toBe(false);
+    expect(warnings.some((w) => w.includes("prefixed by Copilot"))).toBe(false);
+  });
+});
+
+describe("validateCommand — lot 2 checks", () => {
+  it("fails on an owner.email Copilot rejects (B12)", async () => {
+    const root = newMarketplace();
+    const file = path.join(root, ".claude-plugin", "marketplace.json");
+    const mp = JSON.parse(fs.readFileSync(file, "utf8"));
+    mp.owner.email = "x@localhost";
+    fs.writeFileSync(file, JSON.stringify(mp));
+    await validateCommand(root);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("warns on an invalid author.email in a plugin manifest", async () => {
+    const root = newMarketplace([{ name: "a", source: "./plugins/a" }]);
+    const dir = path.join(root, "plugins", "a", ".claude-plugin");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "plugin.json"),
+      JSON.stringify({ name: "a", author: { name: "x", email: "a@b.c" } }),
+    );
+    const warnings = await warningsOf(() => validateCommand(root));
+    expect(warnings.some((w) => w.includes("author.email"))).toBe(true);
+    expect(process.exitCode).not.toBe(1);
+  });
+
+  it("fails on a reserved marketplace name variant and a too-long plugin name", async () => {
+    const root = newMarketplace([
+      { name: "a".repeat(65), source: { source: "github", repo: "o/r" } },
+    ]);
+    const file = path.join(root, ".claude-plugin", "marketplace.json");
+    const mp = JSON.parse(fs.readFileSync(file, "utf8"));
+    mp.name = "claude.code.plugins";
+    fs.writeFileSync(file, JSON.stringify(mp));
+    const errors = vi.spyOn(p.log, "error").mockImplementation(() => {});
+    await validateCommand(root);
+    const messages = errors.mock.calls.map((c) => String(c[0]));
+    expect(messages.some((m) => m.includes("reserved"))).toBe(true);
+    expect(messages.some((m) => m.includes("65 characters"))).toBe(true);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("points legacy metadata.targets to agmk.json and `agmk repair`", async () => {
+    const root = newMarketplace();
+    const file = path.join(root, ".claude-plugin", "marketplace.json");
+    const mp = JSON.parse(fs.readFileSync(file, "utf8"));
+    mp.metadata = { targets: ["claude-code"] };
+    fs.writeFileSync(file, JSON.stringify(mp));
+    const warnings = await warningsOf(() => validateCommand(root));
+    expect(
+      warnings.some(
+        (w) => w.includes("metadata.targets") && w.includes("agmk repair"),
+      ),
+    ).toBe(true);
+  });
+
+  it("reports an invalid catalog with its line and column", async () => {
+    const root = newMarketplace();
+    fs.writeFileSync(
+      path.join(root, ".claude-plugin", "marketplace.json"),
+      '{\n  "name": "x"\n  "plugins": []\n}\n',
+    );
+    const errors = vi.spyOn(p.log, "error").mockImplementation(() => {});
+    await validateCommand(root);
+    expect(
+      errors.mock.calls.some((c) => /line 3, column \d+/.test(String(c[0]))),
+    ).toBe(true);
+    expect(process.exitCode).toBe(1);
   });
 });

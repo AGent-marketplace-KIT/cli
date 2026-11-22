@@ -29,4 +29,4 @@ agmk validate                # check the catalog before pushing
 agmk bump my-skill --tag     # version a plugin from conventional commits
 ```
 
-The catalog lives in `.claude-plugin/marketplace.json`; each plugin lives in `plugins/<name>/` with its own `.claude-plugin/plugin.json` manifest. Target agents are recorded in `metadata.targets`.
+The catalog lives in `.claude-plugin/marketplace.json`; each plugin lives in `plugins/<name>/` with its own `.claude-plugin/plugin.json` manifest. agmk's own settings (plugin root, target agents) live in `agmk.json`.

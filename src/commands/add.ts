@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
+import { readConfig } from "../lib/config.js";
 import {
-  KEBAB_CASE_RE,
   PLUGIN_TEMPLATES,
+  pluginNameError,
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
 import {
@@ -74,21 +75,20 @@ export async function addPlugin(
     const answer = await p.text({
       message: "Plugin name (kebab-case)",
       placeholder: "my-plugin",
-      validate: (v) =>
-        KEBAB_CASE_RE.test(v)
-          ? undefined
-          : "Must be kebab-case (lowercase, digits, hyphens)",
+      validate: (v) => pluginNameError(v),
     });
     if (p.isCancel(answer)) return cancel();
     name = answer;
   }
-  if (!KEBAB_CASE_RE.test(name)) {
-    p.log.error(`Plugin name "${name}" must be kebab-case.`);
+  const nameError = pluginNameError(name);
+  if (nameError) {
+    p.log.error(`Plugin name ${nameError}.`);
     process.exitCode = 1;
     return;
   }
 
   const mp = readMarketplace(root);
+  const config = readConfig(root, mp);
   if (mp.plugins.some((e) => e.name === name)) {
     p.log.error(`A plugin named "${name}" already exists in the catalog.`);
     process.exitCode = 1;
@@ -131,12 +131,12 @@ export async function addPlugin(
       `Registered ${indigo(name)} as a remote plugin (${remote.label}) in marketplace.json — nothing was cloned.`,
     );
     p.log.info(
-      `Claude Code fetches it from the source at install time:\n  claude\n  /plugin marketplace add ${root}\n  /plugin install ${name}@${mp.name}\n(pass --vendor to clone it into ${mp.metadata?.pluginRoot ?? "./plugins"} instead)`,
+      `Claude Code fetches it from the source at install time:\n  claude\n  /plugin marketplace add ${root}\n  /plugin install ${name}@${mp.name}\n(pass --vendor to clone it into ${config.pluginRoot} instead)`,
     );
     return;
   }
 
-  const destDir = path.join(pluginRootDir(root, mp), name);
+  const destDir = path.join(pluginRootDir(root, config), name);
   if (fs.existsSync(destDir)) {
     p.log.error(`Directory already exists: ${destDir}`);
     process.exitCode = 1;

@@ -4,15 +4,24 @@ import path from "node:path";
 import * as p from "@clack/prompts";
 import { getAdapter } from "../lib/agents.js";
 import {
-  KEBAB_CASE_RE,
+  type AgmkConfig,
+  CONFIG_FILE,
+  legacyConfigKeys,
+  readConfig,
+} from "../lib/config.js";
+import {
+  isValidEmail,
   MARKETPLACE_DIR,
+  marketplaceNameError,
   PLUGIN_MANIFEST_FILE,
-  RESERVED_MARKETPLACE_NAMES,
+  pluginNameError,
 } from "../lib/constants.js";
+import { readJson } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
   type Marketplace,
   marketplacePath,
+  type PluginManifest,
   readMarketplace,
   resolveLocalPluginDir,
 } from "../lib/marketplace.js";
@@ -42,18 +51,21 @@ export async function validateCommand(
 
   const findings: Finding[] = [];
   let mp: Marketplace | undefined;
+  let config: AgmkConfig | undefined;
 
-  // 1. JSON parses
+  // 1. JSON parses (errors carry the path, line and column)
   try {
     mp = readMarketplace(root);
   } catch (err) {
-    findings.push({
-      level: "error",
-      message: `marketplace.json is not valid JSON: ${(err as Error).message}`,
-    });
+    findings.push({ level: "error", message: (err as Error).message });
+  }
+  try {
+    config = readConfig(root, mp);
+  } catch (err) {
+    findings.push({ level: "error", message: (err as Error).message });
   }
 
-  if (mp) {
+  if (mp && config) {
     // 2. Required fields and naming rules
     if (!mp.name) {
       findings.push({
@@ -61,16 +73,11 @@ export async function validateCommand(
         message: "Missing required field: name",
       });
     } else {
-      if (!KEBAB_CASE_RE.test(mp.name)) {
+      const nameError = marketplaceNameError(mp.name);
+      if (nameError) {
         findings.push({
           level: "error",
-          message: `Marketplace name "${mp.name}" must be kebab-case`,
-        });
-      }
-      if (RESERVED_MARKETPLACE_NAMES.includes(mp.name)) {
-        findings.push({
-          level: "error",
-          message: `Marketplace name "${mp.name}" is reserved by Claude Code`,
+          message: `Marketplace name ${nameError}`,
         });
       }
     }
@@ -78,6 +85,13 @@ export async function validateCommand(
       findings.push({
         level: "error",
         message: "Missing required field: owner.name",
+      });
+    }
+    // Copilot rejects the whole marketplace when owner.email is invalid.
+    if (mp.owner?.email !== undefined && !isValidEmail(mp.owner.email)) {
+      findings.push({
+        level: "error",
+        message: `owner.email "${mp.owner.email}" is not a valid email address (Copilot rejects the whole marketplace)`,
       });
     }
     if (!Array.isArray(mp.plugins)) {
@@ -95,10 +109,11 @@ export async function validateCommand(
         });
         continue;
       }
-      if (!KEBAB_CASE_RE.test(entry.name)) {
+      const pluginError = pluginNameError(entry.name);
+      if (pluginError) {
         findings.push({
           level: "error",
-          message: `Plugin name "${label}" must be kebab-case`,
+          message: `Plugin name ${pluginError}`,
         });
       }
       if (seen.has(entry.name)) {
@@ -116,7 +131,7 @@ export async function validateCommand(
         continue;
       }
 
-      const localDir = resolveLocalPluginDir(root, mp, entry);
+      const localDir = resolveLocalPluginDir(root, config, entry);
       if (localDir) {
         if (!fs.existsSync(localDir)) {
           findings.push({
@@ -136,9 +151,14 @@ export async function validateCommand(
             });
           } else {
             try {
-              const manifest = JSON.parse(
-                fs.readFileSync(manifestPath, "utf8"),
-              );
+              const manifest = readJson<PluginManifest>(manifestPath);
+              const authorEmail = manifest.author?.email;
+              if (authorEmail !== undefined && !isValidEmail(authorEmail)) {
+                findings.push({
+                  level: "warn",
+                  message: `Plugin "${label}": author.email "${authorEmail}" is not a valid email address`,
+                });
+              }
               if (manifest.name && manifest.name !== entry.name) {
                 findings.push({
                   level: "warn",
@@ -155,10 +175,10 @@ export async function validateCommand(
                   message: `Version drift for "${label}": catalog ${entry.version} vs plugin.json ${manifest.version} — run \`agmk sync\``,
                 });
               }
-            } catch {
+            } catch (err) {
               findings.push({
                 level: "error",
-                message: `Plugin "${label}": plugin.json is not valid JSON`,
+                message: `Plugin "${label}": ${(err as Error).message}`,
               });
             }
           }
@@ -171,14 +191,26 @@ export async function validateCommand(
     const stringSources = (mp.plugins ?? [])
       .map((e) => e.source)
       .filter((src): src is string => typeof src === "string");
+    const legacy = legacyConfigKeys(mp);
     if (
-      mp.metadata?.pluginRoot !== undefined &&
+      legacy.includes("pluginRoot") &&
       stringSources.every((src) => src.startsWith("./"))
     ) {
       findings.push({
         level: "warn",
         message:
-          "metadata.pluginRoot is prefixed by Copilot to every source; remove it if your sources start with `./`.",
+          "metadata.pluginRoot is prefixed by Copilot to every source; remove it if your sources start with `./` (`agmk repair --apply` does it).",
+      });
+    } else if (legacy.includes("pluginRoot")) {
+      findings.push({
+        level: "warn",
+        message: `metadata.pluginRoot is an agmk setting stored in the catalog (legacy location): it belongs in ${CONFIG_FILE}. Run \`agmk repair --apply\` to convert bare-name sources to \`./\` paths and move it.`,
+      });
+    }
+    if (legacy.includes("targets")) {
+      findings.push({
+        level: "warn",
+        message: `metadata.targets is an agmk setting stored in the catalog (legacy location, rejected by \`claude plugin validate --strict\`): it belongs in ${CONFIG_FILE}. Run \`agmk repair --apply\` to move it.`,
       });
     }
 
@@ -195,13 +227,13 @@ export async function validateCommand(
   }
 
   // 4b. Target agents that need generation (recorded but not built by agmk).
-  if (mp?.metadata?.targets) {
-    const needBuild = mp.metadata.targets.filter(
+  if (config) {
+    const needBuild = config.targets.filter(
       (id) => (getAdapter(id)?.tier ?? 1) > 1,
     );
     if (needBuild.length > 0) {
       p.log.info(
-        `metadata.targets includes tier 2/3 agent(s): ${needBuild.join(", ")}. ` +
+        `Targets include tier 2/3 agent(s): ${needBuild.join(", ")}. ` +
           "The Claude catalog validates here; run `agmk build` to (re)generate their registries and `agmk build --check` in CI.",
       );
     }

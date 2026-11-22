@@ -10,11 +10,14 @@ import {
   renderInstallSections,
   renderTeamSections,
 } from "../lib/agents.js";
+import { readConfig, readConfigFile, writeConfig } from "../lib/config.js";
 import {
-  KEBAB_CASE_RE,
+  DEFAULT_PLUGIN_ROOT,
+  isValidEmail,
   MARKETPLACE_SCHEMA_URL,
+  marketplaceNameError,
   PLUGIN_TEMPLATES,
-  RESERVED_MARKETPLACE_NAMES,
+  pluginNameError,
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
 import {
@@ -109,13 +112,14 @@ export function mergeGitignore(file: string, lines: string[]): void {
 }
 
 function validateName(name: string): string | undefined {
-  if (!KEBAB_CASE_RE.test(name)) {
-    return "Name must be kebab-case (lowercase letters, digits, hyphens)";
-  }
-  if (RESERVED_MARKETPLACE_NAMES.includes(name)) {
-    return `"${name}" is reserved by Claude Code and cannot be used`;
-  }
-  return undefined;
+  const err = marketplaceNameError(name);
+  return err ? `Name ${err}` : undefined;
+}
+
+/** Owner email: optional, but Copilot rejects the marketplace when invalid. */
+function emailError(email: string): string | undefined {
+  if (email === "" || isValidEmail(email)) return undefined;
+  return `"${email}" is not a valid email address (Copilot rejects marketplaces with an invalid owner.email)`;
 }
 
 function marketplaceTpl(file: string): string {
@@ -192,17 +196,15 @@ async function initPlugin(
     const answer = await p.text({
       message: "Plugin name (kebab-case)",
       initialValue: defaultName,
-      validate: (v) =>
-        KEBAB_CASE_RE.test(v)
-          ? undefined
-          : "Must be kebab-case (lowercase, digits, hyphens)",
+      validate: (v) => pluginNameError(v),
     });
     if (p.isCancel(answer)) return cancel();
     name = answer;
   }
   name = name || defaultName;
-  if (!KEBAB_CASE_RE.test(name)) {
-    p.log.error(`Plugin name "${name}" must be kebab-case.`);
+  const pluginError = pluginNameError(name);
+  if (pluginError) {
+    p.log.error(`Plugin name ${pluginError}.`);
     process.exitCode = 1;
     return;
   }
@@ -313,6 +315,7 @@ export async function initCommand(
   // Never replace an existing catalog by accident: its entries would be lost.
   const existingCatalogPath = marketplacePath(targetDir);
   let existingPlugins: PluginEntry[] = [];
+  let existingCatalog: Marketplace | undefined;
   if (fs.existsSync(existingCatalogPath)) {
     if (!opts.force) {
       p.log.error(
@@ -323,8 +326,9 @@ export async function initCommand(
       return;
     }
     try {
-      const existing = readJson<Partial<Marketplace>>(existingCatalogPath);
+      const existing = readJson<Marketplace>(existingCatalogPath);
       if (Array.isArray(existing.plugins)) existingPlugins = existing.plugins;
+      existingCatalog = existing;
     } catch {
       p.log.warn(
         `${existingCatalogPath} is not valid JSON: it is replaced by a fresh catalog (--force).`,
@@ -378,6 +382,7 @@ export async function initCommand(
         message: "Owner email (optional)",
         defaultValue: "",
         placeholder: "team@example.com",
+        validate: (v) => emailError(v ?? ""),
       });
       if (p.isCancel(answer)) return cancel();
       email = answer;
@@ -441,6 +446,12 @@ export async function initCommand(
   }
   owner = owner || "Unknown Owner";
   ci = ci ?? "github";
+  const badEmail = email ? emailError(email) : undefined;
+  if (badEmail) {
+    p.log.error(`Owner email ${badEmail}.`);
+    process.exitCode = 1;
+    return;
+  }
 
   // Resolve target agents.
   const { ids: agentIds, unknown } = parseAgentList(
@@ -465,23 +476,30 @@ export async function initCommand(
 
   fs.mkdirSync(targetDir, { recursive: true });
 
-  // 1. Catalog
+  // 1. Catalog: only fields every client knows. The description sits at the
+  //    root (where Claude Code reads it); agmk's own settings go to agmk.json.
   const marketplace: Marketplace = {
     $schema: MARKETPLACE_SCHEMA_URL,
     name,
     owner: { name: owner, ...(email ? { email } : {}) },
-    metadata: {
-      ...(description ? { description } : {}),
-      version: "1.0.0",
-      targets,
-    },
+    ...(description ? { description } : {}),
+    metadata: { version: "1.0.0" },
     plugins: existingPlugins,
   };
   writeJson(existingCatalogPath, marketplace);
+  // Re-running over an existing marketplace (--force) keeps its plugin root,
+  // wherever it was configured, so its plugins keep resolving.
+  const pluginRoot =
+    readConfigFile(targetDir).pluginRoot ??
+    (existingCatalog
+      ? readConfig(targetDir, existingCatalog).pluginRoot
+      : DEFAULT_PLUGIN_ROOT);
+  writeConfig(targetDir, { pluginRoot, targets });
 
   // 2. Plugin root
-  fs.mkdirSync(path.join(targetDir, "plugins"), { recursive: true });
-  const gitkeep = path.join(targetDir, "plugins", ".gitkeep");
+  const pluginDir = path.resolve(targetDir, pluginRoot);
+  fs.mkdirSync(pluginDir, { recursive: true });
+  const gitkeep = path.join(pluginDir, ".gitkeep");
   if (!fs.existsSync(gitkeep)) fs.writeFileSync(gitkeep, "");
 
   // 3. README (install + team sections composed from the selected agents),
@@ -596,7 +614,7 @@ export async function initCommand(
   const needBuild = targets.filter((id) => (getAdapter(id)?.tier ?? 1) > 1);
   if (needBuild.length > 0) {
     p.log.warn(
-      `Recorded tier 2/3 target(s) in metadata.targets: ${needBuild.map((id) => getAdapter(id)?.label).join(", ")}.\n` +
+      `Recorded tier 2/3 target(s) in agmk.json: ${needBuild.map((id) => getAdapter(id)?.label).join(", ")}.\n` +
         "These are NOT installable from the Claude catalog alone — they need generated per-agent artifacts. " +
         "agmk records the intent and documents it; artifact generation (`agmk build --target …`) is not implemented yet. " +
         "See README install notes.",
