@@ -29,6 +29,7 @@ agmk init [dir] [options]
 | `--ci <ci>` | CI workflow: `github` \| `gitlab` \| `none`. Default `github`. |
 | `--agents <list>` | Comma-separated target agents. Default `claude-code,copilot`. |
 | `--plugin [template]` | Scaffold a **standalone plugin** in `[dir]` instead of a marketplace. |
+| `--no-portable` | With `--plugin skill` or `--plugin mcp`: do not write the Agent Plugins root `plugin.json` (see [`agmk add`](add.md)). |
 | `-y, --yes` | Non-interactive: accept defaults for anything not passed. |
 | `--force` | Re-run over an existing marketplace. The catalog header is rewritten and its plugin entries are kept; existing files are never overwritten (see below). |
 

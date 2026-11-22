@@ -59,8 +59,11 @@ land on the `source` object.
 
 For built-in, local, or `--vendor` remote templates, agmk needs a **template
 directory**: any folder containing `.claude-plugin/plugin.json` **or**
-`.claude-plugin/plugin.json.tpl`. Remote templates are shallow-cloned (honoring
-`#ref`), the subdir is selected, and the clone's `.git` is discarded.
+`.claude-plugin/plugin.json.tpl` — or only an [Agent Plugins](https://github.com/agentplugins/agent-plugins-spec)
+root `plugin.json` (or `plugin.json.tpl`) with an Agent Plugins `$schema`, in
+which case agmk generates `.claude-plugin/plugin.json` from it. Remote templates
+are shallow-cloned (honoring `#ref`), the subdir is selected, and the clone's
+`.git` is discarded.
 
 ### `.tpl` rendering
 
@@ -71,11 +74,24 @@ are substituted in **file contents and in file/directory names**:
 | :--- | :--- |
 | `{{pluginName}}` | the kebab-case name you passed |
 | `{{pluginTitle}}` | Title Case of the name |
-| `{{description}}` | the `--description`, or a default |
-| `{{authorName}}` | the marketplace owner's name |
+| `{{description}}` | the `--description`, or a default (raw text) |
+| `{{descriptionYaml}}` | the description as a quoted scalar, safe in a YAML frontmatter: `description: {{descriptionYaml}}` |
+| `{{authorName}}` | the marketplace owner's name (raw text) |
 
-Executable bits are preserved. A plain (non-`.tpl`) `plugin.json` in the template
-is adopted with its `name` rewritten to match.
+`{{description}}` and `{{authorName}}` are inserted as typed: never put them
+inside a JSON string or an unquoted YAML value, where a `"` or `\` would break
+the file. Use `{{descriptionYaml}}` in frontmatters, and ship the manifest as a
+plain `plugin.json` (not `.tpl`).
+
+Executable bits are preserved, and every `*.sh` file is made executable. A plain
+(non-`.tpl`) `plugin.json` in the template is adopted with its `name` rewritten
+to match; an Agent Plugins root `plugin.json` is kept in sync with it. If the
+template's manifest is not valid JSON after rendering, `add` fails and removes
+the new directory: the catalog is left untouched.
+
+The built-in manifests are not templates: agmk writes them itself. The portable
+built-in templates (`skill`, `mcp`) also get an Agent Plugins root `plugin.json`
+(and `mcp`, an `mcp.json`); pass `--no-portable` to skip them.
 
 ## Examples
 

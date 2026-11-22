@@ -34,6 +34,11 @@ export interface AddOptions {
   ref?: string;
   /** Commit SHA (40 hex) to pin the remote source to (reference mode). */
   sha?: string;
+  /**
+   * Portable built-in templates (skill, mcp) also get an Agent Plugins root
+   * plugin.json. Default true; `--no-portable` sets false.
+   */
+  portable?: boolean;
 }
 
 export async function addPlugin(
@@ -164,6 +169,7 @@ export async function addPlugin(
   try {
     scaffoldPlugin(resolved, destDir, vars, {
       overrideDescription: Boolean(opts.description),
+      portable: opts.portable,
     });
   } catch (err) {
     fs.rmSync(destDir, { recursive: true, force: true });

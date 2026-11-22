@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
+import { hasAgentPluginsManifest } from "../lib/agent-plugins.js";
 import { deprecatedAgentWarning, getAdapter } from "../lib/agents.js";
 import { isBuildable } from "../lib/build-targets.js";
 import {
@@ -26,6 +27,7 @@ import {
   readMarketplace,
   resolveLocalPluginDir,
 } from "../lib/marketplace.js";
+import { checkPluginFiles } from "../lib/plugin-checks.js";
 import { error, success } from "../lib/theme.js";
 
 interface Finding {
@@ -35,6 +37,51 @@ interface Finding {
 
 export interface ValidateOptions {
   strict?: boolean;
+}
+
+/**
+ * Run `claude plugin validate` on each target. Stops at the first ENOENT (the
+ * CLI is not installed): validation then relies on the local checks only.
+ */
+function runClaudeValidate(
+  targets: string[],
+  strict: boolean,
+): { ran: boolean; findings: Finding[] } {
+  const findings: Finding[] = [];
+  let ran = false;
+  for (const target of targets) {
+    try {
+      execFileSync(
+        "claude",
+        ["plugin", "validate", target, ...(strict ? ["--strict"] : [])],
+        { stdio: "pipe" },
+      );
+      ran = true;
+    } catch (err: unknown) {
+      const e = err as { code?: string; stdout?: Buffer; stderr?: Buffer };
+      if (e.code === "ENOENT") {
+        p.log.info(
+          "Claude Code CLI not found — skipped `claude plugin validate` (install it for the official schema check).",
+        );
+        return { ran: false, findings };
+      }
+      ran = true;
+      const out = [e.stdout?.toString(), e.stderr?.toString()]
+        .filter(Boolean)
+        .join("\n")
+        .trim();
+      findings.push({
+        level: "error",
+        message: `claude plugin validate ${path.relative(process.cwd(), target) || "."} failed${out ? `:\n${out}` : ""}`,
+      });
+    }
+  }
+  if (ran && findings.length === 0) {
+    p.log.success(
+      `claude plugin validate: passed (marketplace and ${targets.length - 1} local plugin(s))`,
+    );
+  }
+  return { ran, findings };
 }
 
 export async function validateCommand(
@@ -51,6 +98,7 @@ export async function validateCommand(
   }
 
   const findings: Finding[] = [];
+  const localPluginDirs: string[] = [];
   let mp: Marketplace | undefined;
   let config: AgmkConfig | undefined;
 
@@ -140,19 +188,25 @@ export async function validateCommand(
             message: `Plugin "${label}" source resolves to missing directory ${path.relative(root, localDir)}`,
           });
         } else {
+          localPluginDirs.push(localDir);
           const manifestPath = path.join(
             localDir,
             MARKETPLACE_DIR,
             PLUGIN_MANIFEST_FILE,
           );
+          let claudeManifest: PluginManifest | undefined;
           if (!fs.existsSync(manifestPath)) {
-            findings.push({
-              level: "error",
-              message: `Plugin "${label}" has no ${MARKETPLACE_DIR}/${PLUGIN_MANIFEST_FILE}`,
-            });
+            // An Agent Plugins root manifest alone is a readable plugin.
+            if (!hasAgentPluginsManifest(localDir)) {
+              findings.push({
+                level: "error",
+                message: `Plugin "${label}" has no ${MARKETPLACE_DIR}/${PLUGIN_MANIFEST_FILE}`,
+              });
+            }
           } else {
             try {
               const manifest = readJson<PluginManifest>(manifestPath);
+              claudeManifest = manifest;
               const authorEmail = manifest.author?.email;
               if (authorEmail !== undefined && !isValidEmail(authorEmail)) {
                 findings.push({
@@ -182,6 +236,14 @@ export async function validateCommand(
                 message: `Plugin "${label}": ${(err as Error).message}`,
               });
             }
+          }
+          // Offline checks of the plugin's files: Agent Plugins manifest and
+          // mcp.json (embedded schemas), frontmatters, skills, hook scripts.
+          for (const check of checkPluginFiles(localDir, claudeManifest)) {
+            findings.push({
+              level: check.level,
+              message: `Plugin "${label}": ${check.message}`,
+            });
           }
         }
       }
@@ -248,34 +310,15 @@ export async function validateCommand(
     }
   }
 
-  // 5. Delegate to the official validator when available
-  let officialRan = false;
-  try {
-    execFileSync(
-      "claude",
-      ["plugin", "validate", root, ...(opts.strict ? ["--strict"] : [])],
-      { stdio: "pipe" },
-    );
-    officialRan = true;
-    p.log.success("claude plugin validate: passed");
-  } catch (err: unknown) {
-    const e = err as { code?: string; stdout?: Buffer; stderr?: Buffer };
-    if (e.code === "ENOENT") {
-      p.log.info(
-        "Claude Code CLI not found — skipped `claude plugin validate` (install it for the official schema check).",
-      );
-    } else {
-      officialRan = true;
-      const out = [e.stdout?.toString(), e.stderr?.toString()]
-        .filter(Boolean)
-        .join("\n")
-        .trim();
-      findings.push({
-        level: "error",
-        message: `claude plugin validate failed${out ? `:\n${out}` : ""}`,
-      });
-    }
-  }
+  // 5. Delegate to the official validator when available: the marketplace
+  //    (which also checks each local plugin.json), then each local plugin (the
+  //    only way to get its frontmatter checks).
+  const official = runClaudeValidate(
+    [root, ...localPluginDirs],
+    opts.strict === true,
+  );
+  findings.push(...official.findings);
+  const officialRan = official.ran;
 
   const errors = findings.filter((f) => f.level === "error");
   const warns = findings.filter((f) => f.level === "warn");

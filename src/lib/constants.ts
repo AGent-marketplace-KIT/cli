@@ -122,13 +122,20 @@ export const PLUGIN_TEMPLATES = [
 ] as const;
 export type PluginTemplate = (typeof PLUGIN_TEMPLATES)[number];
 
+/**
+ * Built-in templates that are portable (only skills and MCP servers): they also
+ * get an Agent Plugins root `plugin.json` (and `mcp.json`), unless
+ * `--no-portable`.
+ */
+export const PORTABLE_TEMPLATES: readonly PluginTemplate[] = ["skill", "mcp"];
+
 export const TEMPLATE_DESCRIPTIONS: Record<PluginTemplate, string> = {
   skill:
-    "Plugin exposing an Agent Skill (SKILL.md): reference knowledge or a repeatable procedure Claude loads on demand.",
+    "Plugin exposing an Agent Skill (SKILL.md): reference knowledge or a repeatable procedure Claude loads on demand. Portable (Agent Plugins).",
   command:
     "Plugin exposing a slash command (commands/<name>.md): a prompt shortcut invoked as /<plugin>:<name>.",
   agent:
     "Plugin exposing a subagent (agents/<name>.md): a named specialist with its own role and instructions.",
   hook: "Plugin exposing an event handler (hooks/hooks.json + script): deterministic automation on Claude Code lifecycle events.",
-  mcp: "Plugin bundling an MCP server (.mcp.json + zero-dependency Node stdio server): external tools for Claude.",
+  mcp: "Plugin bundling an MCP server (.mcp.json + mcp.json + zero-dependency Node stdio server): external tools for Claude. Portable (Agent Plugins).",
 };

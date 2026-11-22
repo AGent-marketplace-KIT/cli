@@ -25,4 +25,20 @@ describe("npm package contents", () => {
     },
     60_000,
   );
+
+  it("ships the embedded Agent Plugins schemas with their license", () => {
+    const out = execFileSync("npm", ["pack", "--dry-run", "--json"], {
+      cwd: packageRoot(),
+      stdio: ["ignore", "pipe", "pipe"],
+    }).toString();
+    const [pack] = JSON.parse(out) as [{ files: PackedFile[] }];
+    const paths = pack.files.map((f) => f.path);
+    for (const file of [
+      "schemas/agent-plugins/1.0.0/plugin.schema.json",
+      "schemas/agent-plugins/1.0.0/mcp.schema.json",
+      "schemas/agent-plugins/LICENSE",
+      "schemas/agent-plugins/NOTICE",
+    ])
+      expect(paths).toContain(file);
+  }, 60_000);
 });

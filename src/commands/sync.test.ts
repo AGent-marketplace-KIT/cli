@@ -177,3 +177,48 @@ describe("catalogs written by agmk 0.10.0 (legacy metadata)", () => {
     ).toBe(true);
   });
 });
+
+describe("syncCommand — Agent Plugins root manifest", () => {
+  const AP = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+
+  it("refreshes an existing root plugin.json from the Claude manifest", async () => {
+    const root = newMarketplace();
+    writePluginDir(root, "s", {
+      name: "s",
+      version: "1.2.0",
+      description: "new",
+    });
+    fs.writeFileSync(
+      path.join(root, "plugins", "s", "plugin.json"),
+      JSON.stringify({ $schema: AP, name: "s", version: "1.0.0" }),
+    );
+    await syncCommand(root, { quiet: true });
+    expect(
+      JSON.parse(
+        fs.readFileSync(path.join(root, "plugins", "s", "plugin.json"), "utf8"),
+      ),
+    ).toEqual({ $schema: AP, name: "s", version: "1.2.0", description: "new" });
+  });
+
+  it("never creates a root plugin.json", async () => {
+    const root = newMarketplace();
+    writePluginDir(root, "s", { name: "s", version: "1.0.0" });
+    await syncCommand(root, { quiet: true });
+    expect(fs.existsSync(path.join(root, "plugins", "s", "plugin.json"))).toBe(
+      false,
+    );
+  });
+
+  it("adds a plugin that only has an Agent Plugins plugin.json", async () => {
+    const root = newMarketplace();
+    fs.mkdirSync(path.join(root, "plugins", "ap"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "plugins", "ap", "plugin.json"),
+      JSON.stringify({ $schema: AP, name: "ap", version: "3.0.0" }),
+    );
+    await syncCommand(root, { quiet: true });
+    expect(readMarketplace(root).plugins).toEqual([
+      { name: "ap", source: "./plugins/ap", version: "3.0.0" },
+    ]);
+  });
+});

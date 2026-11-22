@@ -265,3 +265,112 @@ describe("addPlugin — hook script (B5)", () => {
     },
   );
 });
+
+describe("addPlugin — portable plugins (Agent Plugins 1.0.0)", () => {
+  const schemas = path.join(
+    path.dirname(new URL(import.meta.url).pathname),
+    "..",
+    "..",
+    "schemas",
+    "agent-plugins",
+    "1.0.0",
+  );
+  const official = async (file: string) => {
+    const { default: Ajv2020 } = await import("ajv/dist/2020.js");
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    return ajv.compile(
+      JSON.parse(fs.readFileSync(path.join(schemas, file), "utf8")),
+    );
+  };
+  const readAt = (root: string, ...parts: string[]) =>
+    JSON.parse(fs.readFileSync(path.join(root, ...parts), "utf8"));
+
+  it("skill: writes a root plugin.json valid against the official schema", async () => {
+    const root = newMarketplace();
+    await addPlugin(root, "skill", "s", opts({ description: "Does S." }));
+    const dir = path.join(root, "plugins", "s");
+    const rootManifest = readAt(dir, "plugin.json");
+    const validate = await official("plugin.schema.json");
+    expect(validate(rootManifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(rootManifest).toEqual({
+      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      name: "s",
+      version: "0.1.0",
+      description: "Does S.",
+      author: { name: "Tester" },
+    });
+    expect(readAt(dir, ".claude-plugin", "plugin.json").name).toBe("s");
+  });
+
+  it("mcp: writes an mcp.json valid against the official schema, same version as plugin.json", async () => {
+    const root = newMarketplace();
+    await addPlugin(root, "mcp", "m", opts());
+    const dir = path.join(root, "plugins", "m");
+    const mcp = readAt(dir, "mcp.json");
+    const validate = await official("mcp.schema.json");
+    expect(validate(mcp), JSON.stringify(validate.errors)).toBe(true);
+    expect(mcp.mcpServers.m).toEqual({
+      type: "stdio",
+      command: "node",
+      args: ["./servers/m.mjs"],
+    });
+    const version = (schema: string) => schema.split("/").at(-2);
+    expect(version(mcp.$schema)).toBe("1.0.0");
+    expect(version(readAt(dir, "plugin.json").$schema)).toBe("1.0.0");
+    // The Claude configuration is kept.
+    expect(fs.existsSync(path.join(dir, ".mcp.json"))).toBe(true);
+  });
+
+  it.each([
+    "command",
+    "agent",
+    "hook",
+  ])("%s: writes no root plugin.json (not portable)", async (template) => {
+    const root = newMarketplace();
+    await addPlugin(root, template, "x", opts());
+    expect(fs.existsSync(path.join(root, "plugins", "x", "plugin.json"))).toBe(
+      false,
+    );
+  });
+
+  it("--no-portable writes neither plugin.json nor mcp.json", async () => {
+    const root = newMarketplace();
+    await addPlugin(root, "mcp", "m", opts({ portable: false }));
+    const dir = path.join(root, "plugins", "m");
+    expect(fs.existsSync(path.join(dir, "plugin.json"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "mcp.json"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, ".mcp.json"))).toBe(true);
+  });
+
+  it("scaffolds from a template that only has an Agent Plugins plugin.json", async () => {
+    const tpl = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-aptpl-"));
+    tmpDirs.push(tpl);
+    fs.writeFileSync(
+      path.join(tpl, "plugin.json"),
+      JSON.stringify({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name: "placeholder",
+        version: "2.0.0",
+        extensions: { "com.example.client": { a: 1 } },
+      }),
+    );
+    fs.mkdirSync(path.join(tpl, "skills", "x"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tpl, "skills", "x", "SKILL.md"),
+      "---\nname: x\ndescription: X.\n---\n",
+    );
+    const root = newMarketplace();
+    await addPlugin(root, tpl, "ported", opts({ description: "Ported." }));
+    expect(process.exitCode).not.toBe(1);
+    const dir = path.join(root, "plugins", "ported");
+    expect(readAt(dir, ".claude-plugin", "plugin.json")).toEqual({
+      name: "ported",
+      version: "2.0.0",
+      description: "Ported.",
+    });
+    const rootManifest = readAt(dir, "plugin.json");
+    expect(rootManifest.name).toBe("ported");
+    expect(rootManifest.extensions).toEqual({ "com.example.client": { a: 1 } });
+    expect(readMarketplace(root).plugins[0]?.source).toBe("./plugins/ported");
+  });
+});

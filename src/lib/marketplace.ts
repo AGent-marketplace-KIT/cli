@@ -1,5 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  claudeManifestFromRoot,
+  isAgentPluginsSchema,
+  readRootManifest,
+  rootManifestPath,
+} from "./agent-plugins.js";
 import type { AgmkConfig } from "./config.js";
 import {
   MARKETPLACE_DIR,
@@ -151,8 +157,14 @@ export function resolveLocalPluginDir(
 export interface LocalPlugin {
   dir: string;
   dirName: string;
+  /** The manifest file read: `.claude-plugin/plugin.json`, or root `plugin.json`. */
   manifestPath: string;
   manifest: PluginManifest;
+  /**
+   * True when the plugin has no `.claude-plugin/plugin.json` and its manifest
+   * comes from an Agent Plugins root `plugin.json`.
+   */
+  rootOnly?: boolean;
 }
 
 /** A plugin directory whose manifest could not be read. */
@@ -170,10 +182,35 @@ export function isPluginError(p: LocalPluginRead): p is LocalPluginError {
   return "error" in p;
 }
 
-/** Read one plugin's manifest, capturing (not throwing) any failure. */
+/** True when `dir` holds a plugin agmk can read (either manifest). */
+export function isPluginDir(dir: string): boolean {
+  return (
+    fs.existsSync(path.join(dir, MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE)) ||
+    isAgentPluginsSchema(readRootManifest(dir)?.$schema)
+  );
+}
+
+/**
+ * Read one plugin's manifest, capturing (not throwing) any failure. A plugin
+ * without `.claude-plugin/plugin.json` but with an Agent Plugins root
+ * `plugin.json` is read from the latter.
+ */
 export function readLocalPlugin(dir: string): LocalPluginRead {
-  const manifestPath = path.join(dir, MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE);
   const dirName = path.basename(dir);
+  const claudePath = path.join(dir, MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE);
+  if (!fs.existsSync(claudePath)) {
+    const root = readRootManifest(dir);
+    if (root && isAgentPluginsSchema(root.$schema)) {
+      return {
+        dir,
+        dirName,
+        manifestPath: rootManifestPath(dir),
+        manifest: claudeManifestFromRoot(root),
+        rootOnly: true,
+      };
+    }
+  }
+  const manifestPath = claudePath;
   try {
     const manifest = readJson<PluginManifest>(manifestPath);
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
@@ -191,7 +228,8 @@ export function readLocalPlugin(dir: string): LocalPluginRead {
 }
 
 /**
- * Scan the plugin root for directories containing .claude-plugin/plugin.json.
+ * Scan the plugin root for plugin directories (.claude-plugin/plugin.json, or
+ * an Agent Plugins root plugin.json).
  * A manifest that cannot be read is returned as a LocalPluginError, so one
  * broken plugin never stops the commands that process the others.
  */
@@ -210,8 +248,7 @@ export function scanLocalPlugins(
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const dir = path.join(base, entry.name);
-    if (!fs.existsSync(path.join(dir, MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE)))
-      continue;
+    if (!isPluginDir(dir)) continue;
     result.push(readLocalPlugin(dir));
   }
   return result;

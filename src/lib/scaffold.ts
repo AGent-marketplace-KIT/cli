@@ -1,6 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
-import { MARKETPLACE_DIR, PLUGIN_MANIFEST_FILE } from "./constants.js";
+import {
+  AP_MCP_FILE,
+  buildRootManifest,
+  claudeManifestFromRoot,
+  isAgentPluginsSchema,
+  readRootManifest,
+  rootManifestPath,
+  syncRootManifest,
+} from "./agent-plugins.js";
+import {
+  MARKETPLACE_DIR,
+  PLUGIN_MANIFEST_FILE,
+  PORTABLE_TEMPLATES,
+} from "./constants.js";
 import {
   copyTemplateDir,
   readJson,
@@ -45,12 +58,20 @@ export function pluginManifestPath(pluginDir: string): string {
 export interface ScaffoldOptions {
   /** Overwrite the description of a non-built-in template's manifest. */
   overrideDescription?: boolean;
+  /**
+   * For the portable built-in templates (skill, mcp): also write the Agent
+   * Plugins root `plugin.json`. Default true; `--no-portable` sets false.
+   */
+  portable?: boolean;
 }
 
 /**
  * Copy a resolved template into `destDir` and write its manifest:
  * - built-in templates get a manifest built as an object (never rendered text);
- * - other templates keep theirs, with the chosen name (and description) forced.
+ *   the portable ones (skill, mcp) also get the Agent Plugins root plugin.json;
+ * - other templates keep theirs, with the chosen name (and description) forced;
+ *   a template that only ships an Agent Plugins root plugin.json gets its
+ *   Claude manifest generated from it.
  * The manifest is then read back, so a caller that registers the plugin only
  * after this returns never registers an unparseable plugin. Throws on any
  * failure; cleaning up `destDir` is the caller's job.
@@ -84,6 +105,28 @@ export function scaffoldPlugin(
     manifest.name = vars.pluginName;
     if (opts.overrideDescription) manifest.description = vars.description;
     writeJson(manifestPath, manifest);
+  } else {
+    const root = readRootManifest(destDir);
+    if (root && isAgentPluginsSchema(root.$schema)) {
+      root.name = vars.pluginName;
+      if (opts.overrideDescription) root.description = vars.description;
+      writeJson(manifestPath, claudeManifestFromRoot(root));
+    }
   }
-  return readJson<PluginManifest>(manifestPath);
+  const manifest = readJson<PluginManifest>(manifestPath);
+
+  if (resolved.builtin) {
+    if (resolved.template && PORTABLE_TEMPLATES.includes(resolved.template)) {
+      if (opts.portable === false) {
+        // mcp.json only makes sense next to a root manifest.
+        fs.rmSync(path.join(destDir, AP_MCP_FILE), { force: true });
+      } else {
+        writeJson(rootManifestPath(destDir), buildRootManifest(manifest));
+      }
+    }
+  } else {
+    // A template's own Agent Plugins manifest follows the chosen identity.
+    syncRootManifest(destDir, manifest);
+  }
+  return manifest;
 }

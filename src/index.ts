@@ -54,6 +54,10 @@ program
   )
   .option("-y, --yes", "non-interactive, accept defaults")
   .option(
+    "--no-portable",
+    "with --plugin skill|mcp: do not write the Agent Plugins root plugin.json",
+  )
+  .option(
     "--force",
     "re-run init over an existing marketplace (keeps plugin entries; never overwrites README.md, AGENTS.md, CI or other existing files)",
   )
@@ -81,6 +85,10 @@ program
     "--sha <sha>",
     "commit hash (40 hex) to pin a referenced remote source to",
   )
+  .option(
+    "--no-portable",
+    "for the skill and mcp templates: do not write the Agent Plugins root plugin.json (and mcp.json)",
+  )
   .action(async (template, name, opts) => {
     await addPlugin(process.cwd(), template, name, {
       description: opts.description,
@@ -88,6 +96,7 @@ program
       vendor: opts.vendor,
       ref: opts.ref,
       sha: opts.sha,
+      portable: opts.portable,
     });
   });
 

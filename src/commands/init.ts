@@ -73,6 +73,8 @@ export interface InitOptions {
    * a string is the chosen template spec.
    */
   plugin?: string | boolean;
+  /** With --plugin: write the Agent Plugins root manifest (default true). */
+  portable?: boolean;
 }
 
 /** Lines every generated .gitignore contains. */
@@ -250,6 +252,7 @@ async function initPlugin(
   try {
     scaffoldPlugin(resolved, targetDir, vars, {
       overrideDescription: Boolean(opts.description),
+      portable: opts.portable,
     });
   } catch (err) {
     // Leave no half-written plugin behind: drop the directory we created, or

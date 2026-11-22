@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
+import { syncRootManifest } from "../lib/agent-plugins.js";
 import { readConfig } from "../lib/config.js";
 import {
   PLUGINS_END,
@@ -96,6 +97,13 @@ export async function syncCommand(
     if (isPluginError(local)) continue;
     const manifest = local.manifest;
     const entryName = manifest.name || local.dirName;
+
+    // Keep an existing Agent Plugins root manifest mirrored from the Claude
+    // manifest (never created here: portability is the author's choice).
+    if (!local.rootOnly && syncRootManifest(local.dir, manifest)) {
+      written.push(path.join(local.dir, "plugin.json"));
+      changes.push(`~ refreshed plugin.json (Agent Plugins) of "${entryName}"`);
+    }
     let entry = mp.plugins.find((e) => e.name === entryName);
 
     if (!entry) {

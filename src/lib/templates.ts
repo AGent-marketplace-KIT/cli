@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isAgentPluginsSchema, readRootManifest } from "./agent-plugins.js";
 import { PLUGIN_TEMPLATES, type PluginTemplate } from "./constants.js";
 import { templatesDir } from "./fsutils.js";
 import type { RemotePluginSource } from "./marketplace.js";
@@ -23,6 +24,8 @@ export interface ResolvedTemplate {
   cleanup?: string;
   /** True for the built-in templates shipped with the CLI. */
   builtin: boolean;
+  /** The built-in template name, when `builtin`. */
+  template?: PluginTemplate;
 }
 
 interface GitSpec {
@@ -180,13 +183,23 @@ export function resolveRemoteSource(
   );
 }
 
+/**
+ * A template is a directory with a Claude manifest
+ * (`.claude-plugin/plugin.json`, or `.tpl`), or only an Agent Plugins root
+ * `plugin.json` (or `.tpl`) — the Claude manifest is then generated from it.
+ */
 function assertTemplateDir(dir: string, label: string): void {
-  const hasManifest =
+  const hasClaudeManifest =
     fs.existsSync(path.join(dir, ".claude-plugin", "plugin.json.tpl")) ||
     fs.existsSync(path.join(dir, ".claude-plugin", "plugin.json"));
-  if (!hasManifest) {
+  const rootTpl = path.join(dir, "plugin.json.tpl");
+  const hasAgentPluginsManifest =
+    isAgentPluginsSchema(readRootManifest(dir)?.$schema) ||
+    (fs.existsSync(rootTpl) &&
+      fs.readFileSync(rootTpl, "utf8").includes("agent-plugins.org/schemas/"));
+  if (!hasClaudeManifest && !hasAgentPluginsManifest) {
     throw new Error(
-      `"${label}" is not a plugin template: expected .claude-plugin/plugin.json(.tpl) in ${dir}`,
+      `"${label}" is not a plugin template: expected .claude-plugin/plugin.json(.tpl), or a root plugin.json with an Agent Plugins $schema, in ${dir}`,
     );
   }
 }
@@ -198,6 +211,7 @@ export function resolveTemplate(spec: string): ResolvedTemplate {
       dir: path.join(templatesDir(), "plugins", spec as PluginTemplate),
       label: `built-in:${spec}`,
       builtin: true,
+      template: spec as PluginTemplate,
     };
   }
 

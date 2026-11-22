@@ -37,8 +37,15 @@ const REMOTES: PluginEntry[] = [
   },
 ];
 
-/** A marketplace with local skill + mcp plugins and two remote entries. */
-async function newMarketplace(targets = ["claude-code", "codex", "cursor"]) {
+/**
+ * A marketplace with local skill + mcp plugins and two remote entries. The
+ * plugins are scaffolded without the Agent Plugins root manifest by default
+ * (classic Claude Code plugins), which is what the mirrors are for.
+ */
+async function newMarketplace(
+  targets = ["claude-code", "codex", "cursor"],
+  portable = false,
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "agmk-build-"));
   tmpDirs.push(root);
   writeMarketplace(root, {
@@ -48,7 +55,7 @@ async function newMarketplace(targets = ["claude-code", "codex", "cursor"]) {
     plugins: [],
   });
   writeConfig(root, { pluginRoot: "./plugins", targets });
-  const opts = { description: "d", interactive: false };
+  const opts = { description: "d", interactive: false, portable };
   await addPlugin(root, "skill", "s", opts);
   const mp = readMarketplace(root);
   mp.plugins.push(...REMOTES);
@@ -228,5 +235,28 @@ describe("build — filtered manifest mirrors (B9, B10, B14)", () => {
     expect(fs.existsSync(path.join(dir, ".codex-plugin", "plugin.json"))).toBe(
       true,
     );
+  });
+});
+
+describe("build — portable plugins (Agent Plugins root manifest)", () => {
+  it("gets no Codex mirror, and Cursor reads its mcp.json", async () => {
+    const root = await newMarketplace(["codex", "cursor"], true);
+    await buildCommand(root, { quiet: true });
+    for (const name of ["s", "m"]) {
+      expect(
+        fs.existsSync(path.join(root, "plugins", name, ".codex-plugin")),
+        name,
+      ).toBe(false);
+    }
+    const cursorMcp = readJsonAt(
+      root,
+      "plugins",
+      "m",
+      ".cursor-plugin",
+      "plugin.json",
+    );
+    expect(cursorMcp.mcpServers).toBeUndefined();
+    const registry = readJsonAt(root, ".agents", "plugins", "marketplace.json");
+    expect(registry.plugins).toHaveLength(4);
   });
 });

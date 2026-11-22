@@ -1,0 +1,11 @@
+Agent Plugins JSON Schemas
+Copyright The Agent Plugins Authors
+
+The files under 1.0.0/ (plugin.schema.json and mcp.schema.json) are unmodified
+copies of schemas/1.0.0/ from the Agent Plugins specification repository:
+  https://github.com/agentplugins/agent-plugins-spec
+  commit 6395e8906b30e2f333b792bfaa981d790993d56f
+
+They are licensed under the Apache License, Version 2.0 (see LICENSE in this
+directory). The Agent Plugins specification requires clients to validate with
+a local copy: agmk never downloads a schema at run time.

@@ -105,3 +105,24 @@ describe("bumpCommand", () => {
     },
   );
 });
+
+describe("bumpCommand — portable plugin", () => {
+  it.skipIf(!isGitAvailable())(
+    "updates the version in both manifests",
+    async () => {
+      const root = newRepo();
+      const ap = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+      fs.writeFileSync(
+        path.join(root, "plugins", "a", "plugin.json"),
+        JSON.stringify({ $schema: ap, name: "a", version: "1.0.0" }),
+      );
+      await bumpCommand(root, "a", "minor");
+      const read = (...parts: string[]) =>
+        JSON.parse(fs.readFileSync(path.join(root, ...parts), "utf8"));
+      expect(
+        read("plugins", "a", ".claude-plugin", "plugin.json").version,
+      ).toBe("1.1.0");
+      expect(read("plugins", "a", "plugin.json").version).toBe("1.1.0");
+    },
+  );
+});

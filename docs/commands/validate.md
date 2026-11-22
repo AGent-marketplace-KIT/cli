@@ -29,12 +29,34 @@ Local checks (always run):
 * each local plugin has a `.claude-plugin/plugin.json` **manifest**;
 * the catalog **version matches** the manifest (no drift);
 * warns when `metadata.pluginRoot` is set while every source starts with `./`:
-  Copilot prefixes it to every source and then cannot find the plugins.
+  Copilot prefixes it to every source and then cannot find the plugins;
+* `owner.email` follows the rule Copilot applies (error), each plugin's
+  `author.email` too (warning); names are at most 64 characters and not
+  reserved (including variants such as `claude.code.plugins`).
+
+Per local plugin, offline (no network: the Agent Plugins schemas are embedded):
+
+* a root `plugin.json` with an Agent Plugins `$schema` is validated against the
+  1.0.0 schema — an unsupported version or a violation is an error, an unknown
+  field a warning; a root `plugin.json` **without** `$schema` is a warning
+  (Copilot and VS Code read it as a legacy Copilot manifest);
+* a non-portable plugin (commands, agents, hooks…) with an Agent Plugins root
+  manifest is a warning: Copilot would not load those components;
+* `mcp.json` is validated against the 1.0.0 schema and must target the same
+  version as `plugin.json`;
+* the frontmatters of `skills/*/SKILL.md`, `agents/*.md` and `commands/*.md`
+  must parse as strict YAML;
+* each skill's `name` should match its directory (warning) and its
+  `description` must be present and at most 1 024 characters;
+* scripts that `hooks/hooks.json` runs directly
+  (`${CLAUDE_PLUGIN_ROOT}/…` at the start of the command) must be executable, on
+  disk and in the git index.
 
 Official validation (when `claude` is on the `PATH`):
 
-* runs `claude plugin validate` and folds its findings in; `--strict` is
-  forwarded.
+* runs `claude plugin validate` on the marketplace, then on each local plugin
+  (the only way to get Claude Code's frontmatter checks), and folds the findings
+  in; `--strict` is forwarded.
 
 ## Output & exit code
 

@@ -168,3 +168,54 @@ describe("validateCommand — lot 2 checks", () => {
     expect(process.exitCode).toBe(1);
   });
 });
+
+describe("validateCommand — Agent Plugins and plugin files (lot 4)", () => {
+  function pluginWith(root: string, files: Record<string, string>): void {
+    for (const [rel, content] of Object.entries(files)) {
+      const abs = path.join(root, "plugins", "a", rel);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, content);
+    }
+  }
+
+  it("fails on an unsupported Agent Plugins version", async () => {
+    const root = newMarketplace([{ name: "a", source: "./plugins/a" }]);
+    pluginWith(root, {
+      ".claude-plugin/plugin.json": '{"name":"a"}',
+      "plugin.json": JSON.stringify({
+        $schema: "https://agent-plugins.org/schemas/9.9.9/plugin.schema.json",
+        name: "a",
+      }),
+    });
+    const errors = vi.spyOn(p.log, "error").mockImplementation(() => {});
+    await validateCommand(root);
+    expect(process.exitCode).toBe(1);
+    expect(
+      errors.mock.calls.some((c) =>
+        String(c[0]).includes("unsupported Agent Plugins version 9.9.9"),
+      ),
+    ).toBe(true);
+  });
+
+  it("fails on an invalid frontmatter", async () => {
+    const root = newMarketplace([{ name: "a", source: "./plugins/a" }]);
+    pluginWith(root, {
+      ".claude-plugin/plugin.json": '{"name":"a"}',
+      "commands/c.md": '---\ndescription: "say "hi""\n---\n',
+    });
+    await validateCommand(root);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("accepts a plugin that only has an Agent Plugins plugin.json", async () => {
+    const root = newMarketplace([{ name: "a", source: "./plugins/a" }]);
+    pluginWith(root, {
+      "plugin.json": JSON.stringify({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name: "a",
+      }),
+    });
+    await validateCommand(root);
+    expect(process.exitCode).not.toBe(1);
+  });
+});

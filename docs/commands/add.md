@@ -28,6 +28,19 @@ If you omit the spec and/or the name, agmk prompts for them interactively.
 | `--vendor` | Clone the remote source and scaffold from its files, instead of referencing it. |
 | `--ref <ref>` | Branch or tag to pin a **referenced** remote source to. |
 | `--sha <sha>` | Commit hash (full 40 hex) to pin a **referenced** remote source to. |
+| `--no-portable` | For the `skill` and `mcp` templates: do not write the Agent Plugins root `plugin.json` (nor `mcp.json`). |
+
+The `skill` and `mcp` templates are **portable**: besides the Claude Code files
+(`.claude-plugin/plugin.json`, `.mcp.json`), they get a root `plugin.json` and,
+for `mcp`, an `mcp.json` following the [Agent Plugins 1.0.0](https://github.com/agentplugins/agent-plugins-spec)
+standard, read by Copilot, Cursor, Codex, VS Code, Kiro and Antigravity. The
+`command`, `agent` and `hook` templates are not portable and get no root
+manifest: Copilot would then load only `skills/` and `mcp.json` and drop their
+components. `.claude-plugin/plugin.json` stays the source of truth: `sync` and
+`bump` keep the root manifest in step with it.
+
+Every file is written and the manifest read back **before** the plugin is added
+to the catalog; on failure the new directory is removed.
 
 ## How the spec is resolved
 
