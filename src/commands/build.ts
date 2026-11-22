@@ -14,7 +14,7 @@ import {
   isBuildable,
 } from "../lib/build-targets.js";
 import { type AgmkConfig, readConfig } from "../lib/config.js";
-import { readJson, writeFileIfChanged } from "../lib/fsutils.js";
+import { parseJson, writeFileIfChanged } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
   type Marketplace,
@@ -25,6 +25,7 @@ import {
 } from "../lib/marketplace.js";
 import { pluginManifestPath } from "../lib/scaffold.js";
 import { indigo } from "../lib/theme.js";
+import { type FileIO, nodeIO } from "../lib/vfs.js";
 
 export interface BuildOptions {
   targets?: string;
@@ -61,12 +62,20 @@ function resolveTargets(
  * Agent Plugins root `plugin.json`, else just the catalog name (a plugin may
  * have no manifest at all: Claude Code then uses its directory name).
  */
-function readBuildManifest(dir: string, entry: PluginEntry): PluginManifest {
+function readBuildManifest(
+  dir: string,
+  entry: PluginEntry,
+  io: FileIO,
+): PluginManifest {
   const claude = pluginManifestPath(dir);
-  if (fs.existsSync(claude)) return readJson<PluginManifest>(claude);
-  if (hasAgentPluginsManifest(dir)) {
-    const { $schema: _schema, ...rest } = readJson<PluginManifest>(
-      rootManifestPath(dir),
+  if (io.exists(claude)) {
+    return parseJson<PluginManifest>(io.readText(claude), claude);
+  }
+  if (hasAgentPluginsManifest(dir, io)) {
+    const file = rootManifestPath(dir);
+    const { $schema: _schema, ...rest } = parseJson<PluginManifest>(
+      io.readText(file),
+      file,
     );
     return rest as PluginManifest;
   }
@@ -78,12 +87,13 @@ export function readBuildEntries(
   root: string,
   mp: Marketplace,
   config: AgmkConfig,
+  io: FileIO = nodeIO,
 ): BuildEntry[] {
   return mp.plugins.map((entry): BuildEntry => {
     const dir = resolveLocalPluginDir(root, config, entry);
     if (!dir) return { entry };
     const relDir = path.relative(root, dir).split(path.sep).join("/");
-    if (!fs.existsSync(dir)) {
+    if (!io.exists(dir)) {
       return {
         entry,
         relDir,
@@ -92,12 +102,11 @@ export function readBuildEntries(
     }
     let manifest: PluginManifest;
     try {
-      manifest = readBuildManifest(dir, entry);
+      manifest = readBuildManifest(dir, entry, io);
     } catch (err) {
       return { entry, relDir, error: (err as Error).message };
     }
-    const exists = (...parts: string[]) =>
-      fs.existsSync(path.join(dir, ...parts));
+    const exists = (...parts: string[]) => io.exists(path.join(dir, ...parts));
     return {
       entry,
       relDir,
@@ -108,7 +117,7 @@ export function readBuildEntries(
           claudeMcp: exists(".mcp.json"),
           standardMcp: exists("mcp.json"),
           claudeHooks: exists("hooks", "hooks.json"),
-          rootManifest: hasAgentPluginsManifest(dir),
+          rootManifest: hasAgentPluginsManifest(dir, io),
           codexMirror: exists(".codex-plugin", "plugin.json"),
         },
       },
@@ -116,7 +125,7 @@ export function readBuildEntries(
   });
 }
 
-interface ComputedBuild {
+export interface ComputedBuild {
   files: GeneratedFile[];
   warnings: string[];
   notices: string[];
@@ -124,13 +133,14 @@ interface ComputedBuild {
   errors: string[];
 }
 
-function computeBuild(
+export function computeBuild(
   root: string,
   mp: Marketplace,
   config: AgmkConfig,
   ids: string[],
+  io: FileIO = nodeIO,
 ): ComputedBuild {
-  const entries = readBuildEntries(root, mp, config);
+  const entries = readBuildEntries(root, mp, config, io);
   const ctx: BuildContext = { mp, entries };
   const out: ComputedBuild = {
     files: [],

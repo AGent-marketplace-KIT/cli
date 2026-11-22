@@ -6,6 +6,7 @@ import Ajv2020, {
 } from "ajv/dist/2020.js";
 import { packageRoot, writeJsonIfChanged } from "./fsutils.js";
 import type { PluginManifest } from "./marketplace.js";
+import { type FileIO, nodeIO } from "./vfs.js";
 
 /**
  * Agent Plugins (https://github.com/agentplugins/agent-plugins-spec): the
@@ -44,10 +45,11 @@ export function agentPluginsVersion(schema: unknown): string | undefined {
 /** The root `plugin.json` as raw data, or undefined if absent/unreadable. */
 export function readRootManifest(
   pluginDir: string,
+  io: FileIO = nodeIO,
 ): Record<string, unknown> | undefined {
   try {
     const data = JSON.parse(
-      fs.readFileSync(rootManifestPath(pluginDir), "utf8"),
+      io.readText(rootManifestPath(pluginDir)),
     ) as unknown;
     return data && typeof data === "object" && !Array.isArray(data)
       ? (data as Record<string, unknown>)
@@ -61,8 +63,11 @@ export function readRootManifest(
  * True when the plugin has a root `plugin.json` declaring an Agent Plugins
  * `$schema`. An unreadable file counts as absent here (validate reports it).
  */
-export function hasAgentPluginsManifest(pluginDir: string): boolean {
-  return isAgentPluginsSchema(readRootManifest(pluginDir)?.$schema);
+export function hasAgentPluginsManifest(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): boolean {
+  return isAgentPluginsSchema(readRootManifest(pluginDir, io)?.$schema);
 }
 
 /** Directories and files that make a plugin non-portable. */
@@ -94,10 +99,11 @@ const NON_PORTABLE_FIELDS = [
 export function nonPortableReasons(
   pluginDir: string,
   claudeManifest: PluginManifest | undefined,
+  io: FileIO = nodeIO,
 ): string[] {
   const reasons: string[] = [];
   for (const rel of NON_PORTABLE_PATHS) {
-    if (fs.existsSync(path.join(pluginDir, rel))) reasons.push(rel);
+    if (io.exists(path.join(pluginDir, rel))) reasons.push(rel);
   }
   for (const field of NON_PORTABLE_FIELDS) {
     if (claudeManifest?.[field] !== undefined) reasons.push(`"${field}"`);
@@ -111,8 +117,9 @@ export function nonPortableReasons(
 export function isPortable(
   pluginDir: string,
   claudeManifest: PluginManifest | undefined,
+  io: FileIO = nodeIO,
 ): boolean {
-  return nonPortableReasons(pluginDir, claudeManifest).length === 0;
+  return nonPortableReasons(pluginDir, claudeManifest, io).length === 0;
 }
 
 /**

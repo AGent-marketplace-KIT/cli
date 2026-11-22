@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_AGENTS } from "./agents.js";
 import { DEFAULT_PLUGIN_ROOT } from "./constants.js";
-import { displayPath, readJson, UserError, writeJson } from "./fsutils.js";
+import { displayPath, parseJson, UserError, writeJson } from "./fsutils.js";
 import type { Marketplace } from "./marketplace.js";
 
 /**
@@ -28,13 +28,18 @@ export function configPath(root: string): string {
   return path.join(root, CONFIG_FILE);
 }
 
+export type ConfigFile = Partial<AgmkConfig> & Record<string, unknown>;
+
 /** The raw content of agmk.json (an empty object when the file is absent). */
-export function readConfigFile(
-  root: string,
-): Partial<AgmkConfig> & Record<string, unknown> {
+export function readConfigFile(root: string): ConfigFile {
   const file = configPath(root);
   if (!fs.existsSync(file)) return {};
-  const raw = readJson<unknown>(file);
+  return parseConfigText(fs.readFileSync(file, "utf8"), file);
+}
+
+/** Parse and type-check agmk.json content read from `file`. */
+export function parseConfigText(text: string, file: string): ConfigFile {
+  const raw = parseJson<unknown>(text, file);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new UserError(`${displayPath(file)}: must contain a JSON object`);
   }
@@ -61,7 +66,14 @@ export function readConfigFile(
  * agents. Writing only ever goes to agmk.json (`writeConfig`).
  */
 export function readConfig(root: string, mp?: Marketplace): AgmkConfig {
-  const file = readConfigFile(root);
+  return effectiveConfig(readConfigFile(root), mp);
+}
+
+/** Effective settings from agmk.json content and the catalog's legacy keys. */
+export function effectiveConfig(
+  file: ConfigFile,
+  mp?: Marketplace,
+): AgmkConfig {
   const legacyTargets = mp?.metadata?.targets;
   return {
     pluginRoot:

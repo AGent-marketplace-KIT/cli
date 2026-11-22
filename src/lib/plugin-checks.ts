@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import {
@@ -12,8 +10,9 @@ import {
   validateMcpData,
   validateRootManifestData,
 } from "./agent-plugins.js";
-import { displayPath, readJson } from "./fsutils.js";
+import { displayPath, parseJson } from "./fsutils.js";
 import type { PluginManifest } from "./marketplace.js";
+import { type FileIO, nodeIO } from "./vfs.js";
 
 /**
  * Offline checks of one local plugin's files. Pure reads (no writes, no
@@ -60,33 +59,29 @@ export function parseFrontmatter(md: string): FrontmatterRead {
   }
 }
 
-function listDir(dir: string): fs.Dirent[] {
-  try {
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  } catch {
-    return [];
-  }
-}
-
 /** `skills/<name>/SKILL.md` files of a plugin, as `[skillDirName, path]`. */
-export function skillFiles(pluginDir: string): [string, string][] {
+export function skillFiles(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): [string, string][] {
   const out: [string, string][] = [];
-  for (const d of listDir(path.join(pluginDir, "skills"))) {
-    if (!d.isDirectory()) continue;
+  for (const d of io.list(path.join(pluginDir, "skills"))) {
+    if (!d.dir) continue;
     const file = path.join(pluginDir, "skills", d.name, "SKILL.md");
-    if (fs.existsSync(file)) out.push([d.name, file]);
+    if (io.exists(file)) out.push([d.name, file]);
   }
   return out;
 }
 
 /** Markdown files whose frontmatter a client parses: skills, agents, commands. */
-export function frontmatterFiles(pluginDir: string): string[] {
-  const out = skillFiles(pluginDir).map(([, file]) => file);
+export function frontmatterFiles(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): string[] {
+  const out = skillFiles(pluginDir, io).map(([, file]) => file);
   for (const sub of ["agents", "commands"]) {
-    for (const d of listDir(path.join(pluginDir, sub))) {
-      if (d.isFile() && d.name.endsWith(".md"))
+    for (const d of io.list(path.join(pluginDir, sub))) {
+      if (!d.dir && d.name.endsWith(".md"))
         out.push(path.join(pluginDir, sub, d.name));
     }
   }
@@ -94,10 +89,13 @@ export function frontmatterFiles(pluginDir: string): string[] {
 }
 
 /** Frontmatters that a strict YAML parser rejects. */
-export function checkFrontmatters(pluginDir: string): PluginCheck[] {
+export function checkFrontmatters(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): PluginCheck[] {
   const checks: PluginCheck[] = [];
-  for (const file of frontmatterFiles(pluginDir)) {
-    const fm = parseFrontmatter(fs.readFileSync(file, "utf8"));
+  for (const file of frontmatterFiles(pluginDir, io)) {
+    const fm = parseFrontmatter(io.readText(file));
     if (fm.status === "error") {
       checks.push({
         level: "error",
@@ -114,10 +112,13 @@ export function checkFrontmatters(pluginDir: string): PluginCheck[] {
  * present and at most 1 024 characters. Frontmatters that do not parse are
  * left to `checkFrontmatters`.
  */
-export function checkSkills(pluginDir: string): PluginCheck[] {
+export function checkSkills(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): PluginCheck[] {
   const checks: PluginCheck[] = [];
-  for (const [dirName, file] of skillFiles(pluginDir)) {
-    const fm = parseFrontmatter(fs.readFileSync(file, "utf8"));
+  for (const [dirName, file] of skillFiles(pluginDir, io)) {
+    const fm = parseFrontmatter(io.readText(file));
     if (fm.status === "error") continue;
     if (fm.status === "none") {
       checks.push({
@@ -159,9 +160,10 @@ export function checkSkills(pluginDir: string): PluginCheck[] {
 function readJsonCheck(
   file: string,
   checks: PluginCheck[],
+  io: FileIO,
 ): Record<string, unknown> | undefined {
   try {
-    const data = readJson<unknown>(file);
+    const data = parseJson<unknown>(io.readText(file), file);
     if (data && typeof data === "object" && !Array.isArray(data))
       return data as Record<string, unknown>;
     checks.push({
@@ -190,12 +192,13 @@ function readJsonCheck(
 export function checkAgentPlugins(
   pluginDir: string,
   claudeManifest: PluginManifest | undefined,
+  io: FileIO = nodeIO,
 ): PluginCheck[] {
   const checks: PluginCheck[] = [];
   const rootFile = rootManifestPath(pluginDir);
   let rootVersion: string | undefined;
-  if (fs.existsSync(rootFile)) {
-    const data = readJsonCheck(rootFile, checks);
+  if (io.exists(rootFile)) {
+    const data = readJsonCheck(rootFile, checks, io);
     if (data) {
       const shown = displayPath(rootFile);
       if (!isAgentPluginsSchema(data.$schema)) {
@@ -220,7 +223,7 @@ export function checkAgentPlugins(
               message: `${shown}: ${problem.message}`,
             });
           }
-          const reasons = nonPortableReasons(pluginDir, claudeManifest);
+          const reasons = nonPortableReasons(pluginDir, claudeManifest, io);
           if (reasons.length > 0) {
             checks.push({
               level: "warn",
@@ -234,8 +237,8 @@ export function checkAgentPlugins(
   }
 
   const mcpFile = path.join(pluginDir, AP_MCP_FILE);
-  if (fs.existsSync(mcpFile)) {
-    const data = readJsonCheck(mcpFile, checks);
+  if (io.exists(mcpFile)) {
+    const data = readJsonCheck(mcpFile, checks, io);
     if (data) {
       const shown = displayPath(mcpFile);
       const mcpVersion = agentPluginsVersion(data.$schema);
@@ -290,11 +293,14 @@ export interface HookScript {
 }
 
 /** Scripts that `hooks/hooks.json` executes directly. */
-export function hookScripts(pluginDir: string): HookScript[] {
+export function hookScripts(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): HookScript[] {
   const file = path.join(pluginDir, "hooks", "hooks.json");
   let data: unknown;
   try {
-    data = JSON.parse(fs.readFileSync(file, "utf8"));
+    data = JSON.parse(io.readText(file));
   } catch {
     return [];
   }
@@ -325,42 +331,14 @@ export function hookScripts(pluginDir: string): HookScript[] {
   return scripts;
 }
 
-/**
- * Mode of a file in the git index ("100755", "100644"), or undefined when the
- * file is not tracked or git is unavailable.
- */
-export function gitIndexMode(file: string): string | undefined {
-  try {
-    const out = execFileSync(
-      "git",
-      ["ls-files", "-s", "--", path.basename(file)],
-      { cwd: path.dirname(file), stdio: ["ignore", "pipe", "ignore"] },
-    ).toString();
-    return out.split(/\s+/)[0] || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export interface ScriptMode {
-  /** Executable bit missing on disk (never reported on Windows). */
-  disk: boolean;
-  /** Tracked by git without the executable bit (what a clone gets). */
-  index: boolean;
-}
-
-export function missingExecBits(file: string): ScriptMode {
-  const disk =
-    process.platform !== "win32" && (fs.statSync(file).mode & 0o111) === 0;
-  const mode = gitIndexMode(file);
-  return { disk, index: mode !== undefined && mode !== "100755" };
-}
-
 /** Hook scripts run directly but not executable (exit 126 at every event). */
-export function checkHookScripts(pluginDir: string): PluginCheck[] {
+export function checkHookScripts(
+  pluginDir: string,
+  io: FileIO = nodeIO,
+): PluginCheck[] {
   const checks: PluginCheck[] = [];
-  for (const script of hookScripts(pluginDir)) {
-    if (!fs.existsSync(script.abs)) {
+  for (const script of hookScripts(pluginDir, io)) {
+    if (!io.exists(script.abs)) {
       checks.push({
         level: "warn",
         file: script.abs,
@@ -368,7 +346,7 @@ export function checkHookScripts(pluginDir: string): PluginCheck[] {
       });
       continue;
     }
-    const missing = missingExecBits(script.abs);
+    const missing = io.missingExecBits(script.abs);
     if (missing.disk || missing.index) {
       const where = [
         missing.disk ? "on disk" : undefined,
@@ -390,11 +368,12 @@ export function checkHookScripts(pluginDir: string): PluginCheck[] {
 export function checkPluginFiles(
   pluginDir: string,
   claudeManifest: PluginManifest | undefined,
+  io: FileIO = nodeIO,
 ): PluginCheck[] {
   return [
-    ...checkAgentPlugins(pluginDir, claudeManifest),
-    ...checkFrontmatters(pluginDir),
-    ...checkSkills(pluginDir),
-    ...checkHookScripts(pluginDir),
+    ...checkAgentPlugins(pluginDir, claudeManifest, io),
+    ...checkFrontmatters(pluginDir, io),
+    ...checkSkills(pluginDir, io),
+    ...checkHookScripts(pluginDir, io),
   ];
 }

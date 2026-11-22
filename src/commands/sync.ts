@@ -4,22 +4,22 @@ import * as p from "@clack/prompts";
 import { syncRootManifest } from "../lib/agent-plugins.js";
 import { readConfig } from "../lib/config.js";
 import {
-  PLUGINS_END,
-  PLUGINS_START,
-  renderAgentsPluginList,
-  renderPluginTable,
-  replaceBetweenMarkers,
-} from "../lib/docs.js";
-import {
   findMarketplaceRoot,
   isPluginError,
+  type LocalPlugin,
   type LocalPluginError,
+  type Marketplace,
   marketplacePath,
   readMarketplace,
   resolveLocalPluginDir,
   scanLocalPlugins,
   writeMarketplaceIfChanged,
 } from "../lib/marketplace.js";
+import {
+  MARKED_DOCS,
+  reconcileCatalog,
+  refreshedDoc,
+} from "../lib/reconcile.js";
 import { refreshBuiltTargets } from "./build.js";
 
 export interface SyncOptions {
@@ -39,23 +39,17 @@ export interface SyncResult {
  */
 function refreshMarkedDoc(
   root: string,
-  relPath: string,
-  body: string,
-  label: string,
+  relPath: (typeof MARKED_DOCS)[number],
+  mp: Marketplace,
   changes: string[],
 ): boolean {
   const abs = path.join(root, relPath);
   if (!fs.existsSync(abs)) return false;
   const content = fs.readFileSync(abs, "utf8");
-  const updated = replaceBetweenMarkers(
-    content,
-    PLUGINS_START,
-    PLUGINS_END,
-    body,
-  );
+  const updated = refreshedDoc(relPath, content, mp);
   if (updated !== undefined && updated !== content) {
     fs.writeFileSync(abs, updated);
-    changes.push(`~ refreshed ${label}`);
+    changes.push(`~ refreshed plugin list in ${relPath}`);
     return true;
   }
   return false;
@@ -93,47 +87,20 @@ export async function syncCommand(
   const changes: string[] = [];
   const written: string[] = [];
 
-  for (const local of reads) {
-    if (isPluginError(local)) continue;
-    const manifest = local.manifest;
-    const entryName = manifest.name || local.dirName;
-
+  const locals = reads.filter((r): r is LocalPlugin => !isPluginError(r));
+  for (const local of locals) {
     // Keep an existing Agent Plugins root manifest mirrored from the Claude
     // manifest (never created here: portability is the author's choice).
-    if (!local.rootOnly && syncRootManifest(local.dir, manifest)) {
+    if (!local.rootOnly && syncRootManifest(local.dir, local.manifest)) {
       written.push(path.join(local.dir, "plugin.json"));
-      changes.push(`~ refreshed plugin.json (Agent Plugins) of "${entryName}"`);
-    }
-    let entry = mp.plugins.find((e) => e.name === entryName);
-
-    if (!entry) {
-      // `./` paths are the only form every client resolves the same way
-      // (Copilot prefixes pluginRoot to all sources).
-      entry = {
-        name: entryName,
-        source: `./${path.relative(root, local.dir).split(path.sep).join("/")}`,
-      };
-      mp.plugins.push(entry);
-      changes.push(`+ added "${entryName}" to the catalog`);
-    }
-
-    for (const field of [
-      "version",
-      "description",
-      "author",
-      "keywords",
-      "homepage",
-    ] as const) {
-      const value = manifest[field];
-      if (
-        value !== undefined &&
-        JSON.stringify(entry[field]) !== JSON.stringify(value)
-      ) {
-        entry[field] = value as never;
-        changes.push(`~ updated ${field} of "${entryName}"`);
-      }
+      changes.push(
+        `~ refreshed plugin.json (Agent Plugins) of "${local.manifest.name || local.dirName}"`,
+      );
     }
   }
+  changes.push(
+    ...reconcileCatalog(root, mp, locals).map((change) => change.message),
+  );
 
   // Orphan detection for local sources only.
   for (const entry of mp.plugins) {
@@ -156,26 +123,10 @@ export async function syncCommand(
   written.push(...refreshed.written);
 
   // Auto-maintained plugin lists between agmk markers.
-  if (
-    refreshMarkedDoc(
-      root,
-      "README.md",
-      renderPluginTable(mp.plugins),
-      "plugin list in README.md",
-      changes,
-    )
-  )
-    written.push(path.join(root, "README.md"));
-  if (
-    refreshMarkedDoc(
-      root,
-      "AGENTS.md",
-      renderAgentsPluginList(mp.plugins),
-      "plugin list in AGENTS.md",
-      changes,
-    )
-  )
-    written.push(path.join(root, "AGENTS.md"));
+  for (const doc of MARKED_DOCS) {
+    if (refreshMarkedDoc(root, doc, mp, changes))
+      written.push(path.join(root, doc));
+  }
 
   const errorLines = errors.map((e) => `✗ skipped ${e.dirName}: ${e.error}`);
   if (opts.quiet) {
