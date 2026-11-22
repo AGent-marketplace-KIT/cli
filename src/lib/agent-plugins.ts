@@ -111,6 +111,14 @@ export function nonPortableReasons(
   if (typeof claudeManifest?.mcpServers === "string") {
     reasons.push('"mcpServers" (path)');
   }
+  // Agent Plugins only discovers skills in the fixed `skills/` directory.
+  const skills = claudeManifest?.skills;
+  if (
+    skills !== undefined &&
+    !(typeof skills === "string" && /^\.\/skills\/?$/.test(skills))
+  ) {
+    reasons.push('"skills" (custom path)');
+  }
   return reasons;
 }
 
@@ -226,7 +234,90 @@ const SERVER_KEYS = new Set([
   "url",
   "headers",
 ]);
-const CWD_RE = /^(?:\.\/|\$\{PLUGIN_ROOT\}(?:\/|$)|\$\{PLUGIN_DATA\}(?:\/|$))/;
+
+/** True when a POSIX-ish relative path climbs above its starting directory. */
+export function escapesRoot(rel: string): boolean {
+  let depth = 0;
+  for (const part of rel.split(/[\\/]/)) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      depth--;
+      if (depth < 0) return true;
+    } else depth++;
+  }
+  return false;
+}
+
+/** `localhost`, an IPv4 loopback literal (127.0.0.0/8) or `::1`. */
+export function isLoopbackHost(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname) ||
+    hostname === "[::1]" ||
+    hostname === "::1"
+  );
+}
+
+/**
+ * Names of headers and environment variables that usually carry credentials.
+ * The spec forbids secrets in `headers` and `env` (visible package data).
+ */
+const SECRET_NAME_RE =
+  /(authorization|cookie|passw(or)?d|secret|token|api[-_]?key|private[-_]?key|credential)/i;
+
+export function isSecretName(name: string): boolean {
+  return SECRET_NAME_RE.test(name);
+}
+
+/** Why a `cwd` value is not valid (§7.2.1), or undefined. */
+function cwdProblem(cwd: string): string | undefined {
+  for (const prefix of ["./", `${AP_ROOT}/`, `${AP_DATA}/`]) {
+    if (cwd.startsWith(prefix)) {
+      return escapesRoot(cwd.slice(prefix.length))
+        ? `cwd "${cwd}" leaves its root directory`
+        : undefined;
+    }
+  }
+  if (cwd === AP_ROOT || cwd === AP_DATA) return undefined;
+  return `cwd "${cwd}" is not plugin-relative (./, \${PLUGIN_ROOT} or \${PLUGIN_DATA})`;
+}
+
+/** Why a stdio `command` is not valid (§7.2.1), or undefined. */
+function commandProblem(command: string): string | undefined {
+  if (command === "" || /\s/.test(command) || command.includes("${")) {
+    return `command "${command}" is not a single executable token (no spaces, no placeholders)`;
+  }
+  if (command.startsWith("./")) {
+    return escapesRoot(command.slice(2))
+      ? `command "${command}" leaves the plugin root`
+      : undefined;
+  }
+  if (/[\\/]/.test(command)) {
+    return `command "${command}" must be a bare executable name or a plugin-relative path starting with ./`;
+  }
+  return undefined;
+}
+
+/** Why a remote MCP `url` is not valid (§7.2.1), or undefined. */
+function urlProblem(raw: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return `url "${raw}" is not an absolute URL`;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return `url "${raw}" must be http or https`;
+  }
+  if (url.username || url.password) {
+    return `url "${raw}" must not contain user information`;
+  }
+  if (raw.includes("#")) return `url "${raw}" must not contain a fragment`;
+  if (url.protocol === "http:" && !isLoopbackHost(url.hostname)) {
+    return `url "${raw}" must use https (http is allowed for loopback hosts only)`;
+  }
+  return undefined;
+}
 
 function substitute(s: string): string {
   return s.replaceAll(CLAUDE_ROOT, AP_ROOT).replaceAll(CLAUDE_DATA, AP_DATA);
@@ -318,12 +409,8 @@ export function toAgentPluginsMcp(claudeMcp: unknown): McpConversion {
       if (command.startsWith(CLAUDE_ROOT_SLASH)) {
         command = `./${command.slice(CLAUDE_ROOT_SLASH.length)}`;
       }
-      if (command === "" || command.includes("${") || /\s/.test(command)) {
-        return {
-          status: "manual",
-          reason: `${name}: command is not a single executable token`,
-        };
-      }
+      const problem = commandProblem(command);
+      if (problem) return { status: "manual", reason: `${name}: ${problem}` };
       const e: Record<string, unknown> = { type: "stdio", command };
       if (s.args !== undefined) {
         if (!isStringArray(s.args)) {
@@ -348,6 +435,13 @@ export function toAgentPluginsMcp(claudeMcp: unknown): McpConversion {
         if ("PLUGIN_ROOT" in s.env || "PLUGIN_DATA" in s.env) {
           return { status: "manual", reason: `${name}: reserved env name` };
         }
+        const secret = Object.keys(s.env).find(isSecretName);
+        if (secret) {
+          return {
+            status: "manual",
+            reason: `${name}: env "${secret}" looks like a credential, and a portable mcp.json must not embed secrets`,
+          };
+        }
         e.env = Object.fromEntries(
           Object.entries(s.env).map(([k, v]) => [k, substitute(v)]),
         );
@@ -357,12 +451,8 @@ export function toAgentPluginsMcp(claudeMcp: unknown): McpConversion {
           return { status: "manual", reason: `${name}: cwd is not a string` };
         }
         const cwd = substitute(s.cwd);
-        if (!CWD_RE.test(cwd)) {
-          return {
-            status: "manual",
-            reason: `${name}: cwd is not plugin-relative (./, \${PLUGIN_ROOT} or \${PLUGIN_DATA})`,
-          };
-        }
+        const problem = cwdProblem(cwd);
+        if (problem) return { status: "manual", reason: `${name}: ${problem}` };
         e.cwd = cwd;
       }
       out[name] = e;
@@ -379,25 +469,19 @@ export function toAgentPluginsMcp(claudeMcp: unknown): McpConversion {
           reason: `${name}: unknown type ${String(s.type)}`,
         };
       }
-      let url: URL;
-      try {
-        url = new URL(String(s.url));
-      } catch {
-        return { status: "manual", reason: `${name}: invalid url` };
-      }
-      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
-        url.hostname,
-      );
-      if (
-        url.protocol !== "https:" &&
-        !(url.protocol === "http:" && loopback)
-      ) {
-        return { status: "manual", reason: `${name}: non-https remote url` };
-      }
+      const problem = urlProblem(String(s.url));
+      if (problem) return { status: "manual", reason: `${name}: ${problem}` };
       if (s.headers !== undefined && !isStringRecord(s.headers)) {
         return {
           status: "manual",
           reason: `${name}: headers is not a string map`,
+        };
+      }
+      const secret = Object.keys(s.headers ?? {}).find(isSecretName);
+      if (secret) {
+        return {
+          status: "manual",
+          reason: `${name}: header "${secret}" looks like a credential, and a portable mcp.json must not embed secrets`,
         };
       }
       out[name] = {
@@ -409,7 +493,13 @@ export function toAgentPluginsMcp(claudeMcp: unknown): McpConversion {
       return { status: "manual", reason: `${name}: neither command nor url` };
     }
   }
-  return { status: "fixed", json: { $schema: AP_MCP_SCHEMA, mcpServers: out } };
+  const json = { $schema: AP_MCP_SCHEMA, mcpServers: out };
+  // Never emit a file the spec would reject.
+  const invalid = [...validateMcpData(json), ...checkMcpSemantics(json)].find(
+    (p) => p.level === "error",
+  );
+  if (invalid) return { status: "manual", reason: invalid.message };
+  return { status: "fixed", json };
 }
 
 // ---------------------------------------------------------------------------
@@ -460,7 +550,10 @@ export function validateRootManifestData(data: unknown): SchemaProblem[] {
   return (validate.errors ?? []).map((e) => {
     const unknownTopLevel =
       e.keyword === "additionalProperties" && e.instancePath === "";
-    const badExtensions = e.instancePath.startsWith("/extensions");
+    // Only a non-object `extensions` itself is reported and ignored (§8.1); a
+    // namespace whose value is not an object is a fatal violation (§5.2).
+    const badExtensions =
+      e.instancePath === "/extensions" && e.keyword === "type";
     return {
       level: unknownTopLevel || badExtensions ? "warn" : "error",
       message: describe(e),
@@ -480,6 +573,94 @@ export function validateMcpData(data: unknown): SchemaProblem[] {
     if (seen.has(message)) continue;
     seen.add(message);
     problems.push({ level: "error", message });
+  }
+  return problems;
+}
+
+/**
+ * Reverse-domain namespaces (`com.example.client`) in `extensions` (§8): a
+ * key without a dot is reported, not rejected.
+ */
+export function extensionProblems(data: unknown): SchemaProblem[] {
+  const ext = (data as { extensions?: unknown } | undefined)?.extensions;
+  if (!ext || typeof ext !== "object" || Array.isArray(ext)) return [];
+  return Object.keys(ext)
+    .filter((key) => !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(key))
+    .map((key) => ({
+      level: "warn" as const,
+      message: `/extensions: "${key}" is not a reverse-domain namespace (e.g. com.example.client)`,
+    }));
+}
+
+/**
+ * What the MCP schema cannot express (§7.2.1, §9): one-token `command`, bare
+ * or `./`; paths that stay in their root; absolute http(s) URLs without user
+ * information or fragment, https outside loopback hosts; unique header names;
+ * no credentials in `headers` (error) or `env` (warning); no placeholder in
+ * URLs and headers (never expanded); `sse` is optional for clients.
+ */
+export function checkMcpSemantics(data: unknown): SchemaProblem[] {
+  const servers = (data as { mcpServers?: unknown } | undefined)?.mcpServers;
+  if (!servers || typeof servers !== "object") return [];
+  const problems: SchemaProblem[] = [];
+  const add = (level: "error" | "warn", name: string, message: string) =>
+    problems.push({ level, message: `/mcpServers/${name}: ${message}` });
+  for (const [name, raw] of Object.entries(servers)) {
+    if (!raw || typeof raw !== "object") continue;
+    const s = raw as Record<string, unknown>;
+    if (s.type === "stdio") {
+      if (typeof s.command === "string") {
+        const problem = commandProblem(s.command);
+        if (problem) add("error", name, problem);
+      }
+      if (typeof s.cwd === "string") {
+        const problem = cwdProblem(s.cwd);
+        if (problem) add("error", name, problem);
+      }
+      for (const key of Object.keys(isStringRecord(s.env) ? s.env : {})) {
+        if (isSecretName(key)) {
+          add(
+            "warn",
+            name,
+            `env "${key}" looks like a credential: env values are visible package data, never put secrets there`,
+          );
+        }
+      }
+    } else if (s.type === "streamable-http" || s.type === "sse") {
+      if (typeof s.url === "string") {
+        const problem = urlProblem(s.url);
+        if (problem) add("error", name, problem);
+        if (s.url.includes("${"))
+          add("warn", name, "url placeholders are not expanded");
+      }
+      const headers = isStringRecord(s.headers) ? s.headers : {};
+      const seen = new Set<string>();
+      for (const [key, value] of Object.entries(headers)) {
+        const lower = key.toLowerCase();
+        if (seen.has(lower))
+          add(
+            "error",
+            name,
+            `header "${key}" is defined twice (names are case-insensitive)`,
+          );
+        seen.add(lower);
+        if (isSecretName(key))
+          add(
+            "error",
+            name,
+            `header "${key}" looks like a credential: headers must not embed secrets`,
+          );
+        if (value.includes("${"))
+          add("warn", name, `header "${key}": placeholders are not expanded`);
+      }
+      if (s.type === "sse") {
+        add(
+          "warn",
+          name,
+          "the legacy sse transport is optional and not supported by every client (Codex, Antigravity); prefer streamable-http",
+        );
+      }
+    }
   }
   return problems;
 }

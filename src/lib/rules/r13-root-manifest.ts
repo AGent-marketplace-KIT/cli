@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
   AP_MCP_FILE,
@@ -6,10 +7,13 @@ import {
   AP_VERSION,
   agentPluginsVersion,
   buildRootManifest,
+  checkMcpSemantics,
+  extensionProblems,
   isAgentPluginsSchema,
   isPortable,
   nonPortableReasons,
   rootManifestPath,
+  toAgentPluginsMcp,
   validateMcpData,
   validateRootManifestData,
 } from "../agent-plugins.js";
@@ -19,7 +23,55 @@ import type { Finding, RepairPlugin, Rule } from "./types.js";
 
 type R13Fix =
   | { kind: "root"; path: string; content: Record<string, unknown> }
+  | { kind: "mcp-create"; path: string; content: Record<string, unknown> }
   | { kind: "mcp-version"; path: string };
+
+/** JSON with sorted keys, to compare documents regardless of key order. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, (v as Record<string, unknown>)[k]]),
+        )
+      : v,
+  );
+}
+
+/** True when `abs` exists on disk and resolves outside the plugin root (§4.1). */
+function resolvesOutside(pluginDir: string, abs: string): boolean {
+  try {
+    const root = fs.realpathSync(pluginDir);
+    const real = fs.realpathSync(abs);
+    return real !== root && !real.startsWith(`${root}${path.sep}`);
+  } catch {
+    return false;
+  }
+}
+
+/** The plugin's MCP configuration in Claude Code's format, if any. */
+function claudeMcpSource(
+  ctx: Parameters<Rule["detect"]>[0],
+  plugin: RepairPlugin,
+): { from: string; data: unknown } | undefined {
+  const file = path.join(plugin.dir, ".mcp.json");
+  if (ctx.fs.exists(file)) {
+    try {
+      return { from: ".mcp.json", data: JSON.parse(ctx.fs.readText(file)) };
+    } catch {
+      return undefined;
+    }
+  }
+  const inline = plugin.claude?.mcpServers;
+  if (inline && typeof inline === "object") {
+    return {
+      from: '"mcpServers" in .claude-plugin/plugin.json',
+      data: { mcpServers: inline },
+    };
+  }
+  return undefined;
+}
 
 function readJsonObject(
   ctx: Parameters<Rule["detect"]>[0],
@@ -52,8 +104,15 @@ function expectedRoot(
  * - a 1.0.0 root manifest is re-synchronized from `.claude-plugin/plugin.json`
  *   (the source of truth), which also drops fields the schema refuses;
  * - an mcp.json of another version than plugin.json gets the same version;
- * - anything else (unsupported version, schema errors without a Claude
- *   manifest, non-portable plugin with a root manifest) is reported.
+ * - a portable plugin whose MCP servers are only in Claude Code's format
+ *   (`.mcp.json` or inline) gets an mcp.json converted from them, since Agent
+ *   Plugins clients only read mcp.json;
+ * - reported: unsupported version, schema errors without a Claude manifest,
+ *   non-portable plugin with a root manifest, `skills` or `mcp.json` of the
+ *   wrong kind, files resolving outside the plugin root (§4.1), extension
+ *   namespaces that are not reverse-domain (§8), mcp.json rules beyond the
+ *   schema (§7.2.1: commands, paths, URLs, headers, secrets, sse), and an
+ *   mcp.json no longer in step with `.mcp.json`.
  */
 export const r13: Rule = {
   id: "R13",
@@ -138,6 +197,47 @@ export const r13: Rule = {
               });
             }
           }
+          for (const problem of extensionProblems(data)) {
+            findings.push({
+              rule: "R13",
+              severity: problem.level,
+              file,
+              message: problem.message,
+              fixable: "none",
+            });
+          }
+          const skillsDir = path.join(plugin.dir, "skills");
+          if (ctx.fs.exists(skillsDir) && !ctx.fs.isDirectory(skillsDir)) {
+            findings.push({
+              rule: "R13",
+              severity: "error",
+              file: relPath(ctx.root, skillsDir),
+              message:
+                "skills must be a directory: Agent Plugins clients ignore the plugin's skills",
+              fixable: "none",
+            });
+          }
+          const packaged = [
+            rootFile,
+            path.join(plugin.dir, AP_MCP_FILE),
+            skillsDir,
+          ];
+          for (const d of ctx.fs.list(skillsDir)) {
+            packaged.push(path.join(skillsDir, d.name));
+            packaged.push(path.join(skillsDir, d.name, "SKILL.md"));
+          }
+          for (const abs of packaged) {
+            if (resolvesOutside(plugin.dir, abs)) {
+              findings.push({
+                rule: "R13",
+                severity: "error",
+                file: relPath(ctx.root, abs),
+                message:
+                  "resolves outside the plugin root (symbolic link): clients reject it",
+                fixable: "none",
+              });
+            }
+          }
           const reasons = nonPortableReasons(plugin.dir, plugin.claude, ctx.fs);
           if (reasons.length > 0) {
             findings.push({
@@ -152,8 +252,45 @@ export const r13: Rule = {
       }
 
       const mcpFile = path.join(plugin.dir, AP_MCP_FILE);
-      const mcp = readJsonObject(ctx, mcpFile);
       const mcpRel = relPath(ctx.root, mcpFile);
+      if (ctx.fs.isDirectory(mcpFile)) {
+        findings.push({
+          rule: "R13",
+          severity: "error",
+          file: mcpRel,
+          message: "mcp.json must be a file: Agent Plugins clients disable MCP",
+          fixable: "none",
+        });
+        continue;
+      }
+      const mcp = readJsonObject(ctx, mcpFile);
+      const source =
+        rootVersion === AP_VERSION ? claudeMcpSource(ctx, plugin) : undefined;
+      if (!mcp && source) {
+        const converted = toAgentPluginsMcp(source.data);
+        findings.push(
+          converted.status === "fixed"
+            ? {
+                rule: "R13",
+                severity: "warn",
+                file: mcpRel,
+                message: `the MCP servers are only in ${source.from}, which Agent Plugins clients do not read: mcp.json generated`,
+                fixable: "safe",
+                data: {
+                  kind: "mcp-create",
+                  path: mcpFile,
+                  content: converted.json,
+                } satisfies R13Fix,
+              }
+            : {
+                rule: "R13",
+                severity: "warn",
+                file: mcpRel,
+                message: `the MCP servers are only in ${source.from}, which Agent Plugins clients do not read, and cannot be converted (${converted.reason}): write mcp.json by hand`,
+                fixable: "none",
+              },
+        );
+      }
       if (mcp === "invalid") {
         findings.push({
           rule: "R13",
@@ -174,14 +311,36 @@ export const r13: Rule = {
             data: { kind: "mcp-version", path: mcpFile } satisfies R13Fix,
           });
         } else if (mcpVersion === AP_VERSION) {
-          for (const problem of validateMcpData(mcp)) {
+          for (const problem of [
+            ...validateMcpData(mcp),
+            ...checkMcpSemantics(mcp),
+          ]) {
             findings.push({
               rule: "R13",
-              severity: "error",
+              severity: problem.level,
               file: mcpRel,
-              message: `${problem.message}: fix it by hand`,
+              message:
+                problem.level === "error"
+                  ? `${problem.message}: fix it by hand`
+                  : problem.message,
               fixable: "none",
             });
+          }
+          if (source?.from === ".mcp.json") {
+            const converted = toAgentPluginsMcp(source.data);
+            if (
+              converted.status === "fixed" &&
+              canonical(converted.json) !== canonical(mcp)
+            ) {
+              findings.push({
+                rule: "R13",
+                severity: "warn",
+                file: mcpRel,
+                message:
+                  "mcp.json is not in step with .mcp.json (Claude Code reads one, the other clients the other): update both",
+                fixable: "none",
+              });
+            }
           }
         }
       }
@@ -192,6 +351,10 @@ export const r13: Rule = {
     const fix = finding.data as R13Fix;
     if (fix.kind === "root") {
       stageJson(ctx, fix.path, fix.content);
+      return;
+    }
+    if (fix.kind === "mcp-create") {
+      if (!ctx.fs.exists(fix.path)) stageJson(ctx, fix.path, fix.content);
       return;
     }
     const mcp = JSON.parse(ctx.fs.readText(fix.path)) as Record<

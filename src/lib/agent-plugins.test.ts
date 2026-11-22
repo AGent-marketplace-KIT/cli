@@ -8,6 +8,8 @@ import {
   AP_PLUGIN_SCHEMA,
   agentPluginsVersion,
   buildRootManifest,
+  checkMcpSemantics,
+  extensionProblems,
   isPortable,
   nonPortableReasons,
   schemasDir,
@@ -239,5 +241,65 @@ describe("validateRootManifestData", () => {
         mcpServers: { s: { command: "node" } },
       }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("audit against agent-plugins.org 1.0.0", () => {
+  it("never converts an MCP configuration into a file the spec rejects", () => {
+    for (const mcpServers of [
+      { r: { url: "https://user:pw@x.example.com/mcp" } },
+      { r: { url: "https://x.example.com/mcp#frag" } },
+      {
+        r: {
+          url: "https://x.example.com/mcp",
+          headers: { Authorization: "Bearer abc" },
+        },
+      },
+      { s: { command: "node", env: { API_KEY: "abc" } } },
+      { s: { command: "node", cwd: "${CLAUDE_PLUGIN_ROOT}/../outside" } },
+      { s: { command: "${CLAUDE_PLUGIN_ROOT}/../bin/srv" } },
+      { s: { command: "bin/srv" } },
+    ]) {
+      expect(
+        toAgentPluginsMcp({ mcpServers }).status,
+        JSON.stringify(mcpServers),
+      ).toBe("manual");
+    }
+  });
+
+  it("accepts http on any IPv4 loopback address", () => {
+    const r = toAgentPluginsMcp({
+      mcpServers: { r: { type: "http", url: "http://127.0.0.5:8080/mcp" } },
+    });
+    expect(r.status).toBe("fixed");
+  });
+
+  it("checkMcpSemantics flags sse as optional for clients", () => {
+    expect(
+      checkMcpSemantics({
+        mcpServers: { r: { type: "sse", url: "https://x.example.com/sse" } },
+      }),
+    ).toEqual([expect.objectContaining({ level: "warn" })]);
+  });
+
+  it("a non-object extension namespace is fatal, a non-object extensions field is not", () => {
+    const base = buildRootManifest({ name: "x" });
+    expect(
+      validateRootManifestData({ ...base, extensions: { "com.a.b": 1 } }),
+    ).toEqual([expect.objectContaining({ level: "error" })]);
+    expect(validateRootManifestData({ ...base, extensions: 1 })).toEqual([
+      expect.objectContaining({ level: "warn" }),
+    ]);
+    expect(
+      extensionProblems({ extensions: { client: {}, "com.ok.client": {} } }),
+    ).toHaveLength(1);
+  });
+
+  it("a custom skills path is not portable (Agent Plugins only reads skills/)", () => {
+    const dir = pluginDir();
+    expect(
+      nonPortableReasons(dir, { name: "p", skills: "./my-skills" }),
+    ).toEqual(['"skills" (custom path)']);
+    expect(isPortable(dir, { name: "p", skills: "./skills/" })).toBe(true);
   });
 });
