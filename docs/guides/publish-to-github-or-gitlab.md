@@ -77,8 +77,9 @@ Point people at your repo. The exact command depends on their agent:
 | :--- | :--- |
 | **Claude Code** | `/plugin marketplace add ada/my-marketplace` → `/plugin install <plugin>@my-marketplace` |
 | **GitHub Copilot** | `copilot plugin marketplace add ada/my-marketplace` → `copilot plugin install <plugin>@my-marketplace` |
-| **OpenAI Codex** | `codex marketplace add ada/my-marketplace` (installs from the built registry) |
-| **Cursor** | add the marketplace in Cursor, then install the plugin by name |
+| **OpenAI Codex** | `codex plugin marketplace add ada/my-marketplace` → `/plugins`, or `codex plugin add <plugin>@my-marketplace` |
+| **Cursor** | add the repository as a Team Marketplace (Teams/Enterprise plan), or clone it into `~/.cursor/plugins/local` |
+| **VS Code, Kiro, Antigravity** | install a portable plugin (`plugins/<name>/` with a root `plugin.json`) from the client |
 
 On GitHub they can use the `owner/repo` shorthand; on any other forge, the full
 git URL works everywhere.
@@ -102,6 +103,11 @@ automatically when they trust the repository:
 }
 ```
 
+On any other forge (GitLab, Gitea, Bitbucket, self-hosted) the repository is a
+`git` source: `{ "source": "git", "url": "https://gitlab.com/ada/my-marketplace.git" }`.
+Do not use `"source": "url"` here: for Claude Code it means a direct link to a
+`marketplace.json` file, not a repository.
+
 ## CI on the forge
 
 The workflow `init` generated runs on every push:
@@ -109,9 +115,11 @@ The workflow `init` generated runs on every push:
 * **GitHub** — `.github/workflows/validate.yml`
 * **GitLab** — `.gitlab-ci.yml`
 
-Both run `agmk validate`, and — when you have tier-2 targets —
-`agmk build --check`, which fails the pipeline if a committed Codex/Cursor
-registry is out of date. This guarantees the registries you push always match the
+Both run the CLI pinned to the exact version that generated them
+(`npx --yes @agmkit/cli@<version> …`; bump it when you upgrade agmk). They run
+`agmk repair --check` (everything `agmk validate` checks, plus the repair
+rules), and — when you build registries — `agmk build --check`, which fails the
+pipeline if a committed Codex/Cursor registry is out of date. This guarantees the registries you push always match the
 catalog.
 
 ## Keeping install docs correct

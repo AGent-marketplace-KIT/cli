@@ -1,0 +1,4 @@
+jobs:
+  v:
+    steps:
+      - run: npx agkit validate

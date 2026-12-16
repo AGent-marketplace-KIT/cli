@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "fx": {
+      "source": {
+        "source": "url",
+        "url": "https://gitlab.example.com/team/fx.git"
+      }
+    }
+  }
+}

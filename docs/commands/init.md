@@ -29,16 +29,22 @@ agmk init [dir] [options]
 | `--ci <ci>` | CI workflow: `github` \| `gitlab` \| `none`. Default `github`. |
 | `--agents <list>` | Comma-separated target agents. Default `claude-code,copilot`. |
 | `--plugin [template]` | Scaffold a **standalone plugin** in `[dir]` instead of a marketplace. |
+| `--no-portable` | With `--plugin skill` or `--plugin mcp`: do not write the Agent Plugins root `plugin.json` (see [`agmk add`](add.md)). |
 | `-y, --yes` | Non-interactive: accept defaults for anything not passed. |
+| `--force` | Re-run over an existing marketplace. The catalog header is rewritten and its plugin entries are kept; existing files are never overwritten (see below). |
 
 Known agent ids for `--agents`: `claude-code`, `copilot`, `codex`, `cursor`,
-`gemini`, `opencode`, `windsurf`, `kiro`. Unknown ids are ignored with a warning.
+`vscode`, `kiro`, `antigravity`, `opencode`, `windsurf` (see
+[Target agents](../reference/target-agents.md)). `gemini` is a deprecated alias
+of `antigravity`. Unknown ids are ignored with a warning. `--email` must be an
+address Copilot accepts (a TLD of at least 2 characters), or `init` stops.
 
 ## What it scaffolds (marketplace mode)
 
 ```
 <dir>/
-├── .claude-plugin/marketplace.json   # $schema, name, owner, metadata{version:"1.0.0", pluginRoot:"./plugins", targets}, plugins:[]
+├── .claude-plugin/marketplace.json   # $schema, name, owner, description, metadata{version:"1.0.0"}, plugins:[]
+├── agmk.json                         # agmk's settings: pluginRoot, targets
 ├── plugins/.gitkeep
 ├── README.md                         # install + team sections composed from --agents
 ├── AGENTS.md                         # repo context for agents
@@ -47,10 +53,29 @@ Known agent ids for `--agents`: `claude-code`, `copilot`, `codex`, `cursor`,
 └── .gitignore
 ```
 
+* Local plugins go under `plugins/`. `init` does **not** write
+  `metadata.pluginRoot`: Copilot prefixes it to every source, so with
+  `./plugins/<name>` sources it would look for `plugins/plugins/<name>`.
+* The generated CI runs the CLI pinned to the exact version that generated it
+  (`npx --yes @agmkit/cli@<version> validate`), on Node 24.
+* The team-settings block uses `{"source": "github", "repo": …}` on github.com
+  and `{"source": "git", "url": …}` on any other forge.
+
 * Runs `git init` automatically (unless already inside a repo).
 * **Interactive mode** additionally offers to add a starter plugin (runs
   [`agmk add`](add.md) for you).
 * Rejects the [reserved marketplace names](../guides/create-a-marketplace.md#reserved-names).
+
+### Existing marketplace
+
+`init` refuses to run where `.claude-plugin/marketplace.json` already exists
+(exit code 1) — it would otherwise replace the catalog. With `--force` it
+rewrites the catalog header (name, owner, metadata) and **keeps the existing
+plugin entries**. Even with `--force`, these files are never overwritten when
+they exist; they are skipped and listed at the end: `README.md`, `AGENTS.md`,
+`examples/team-settings.json`, `.github/workflows/validate.yml`,
+`.gitlab-ci.yml`. An existing `.gitignore` only gets the lines it is missing
+(`node_modules/`, `.DS_Store`, `*.log`).
 
 ## Standalone plugin mode (`--plugin`)
 

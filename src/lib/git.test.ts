@@ -28,8 +28,17 @@ describe("parseRemoteUrl", () => {
     expect(info?.host).toBe("gitlab.example.com");
     expect(info?.slug).toBe("team/repo");
     expect(info?.isGitLab).toBe(true);
-    expect(info?.httpsUrl).toBe(
-      "https://gitlab.example.com:2222/team/repo.git",
+  });
+
+  it("does not copy the SSH port into the https URL (B13)", () => {
+    expect(
+      parseRemoteUrl("ssh://git@gitlab.corp:2222/team/mk.git")?.httpsUrl,
+    ).toBe("https://gitlab.corp/team/mk.git");
+  });
+
+  it("keeps an explicit https port", () => {
+    expect(parseRemoteUrl("https://git.corp:8443/team/mk.git")?.httpsUrl).toBe(
+      "https://git.corp:8443/team/mk.git",
     );
   });
 

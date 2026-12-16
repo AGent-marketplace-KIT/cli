@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "q",
+  "version": "1.0.0",
+  "skills": "./skills/",
+  "extensions": {
+    "com.example.client": {
+      "a": 1
+    }
+  }
+}

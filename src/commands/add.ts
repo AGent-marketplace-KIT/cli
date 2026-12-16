@@ -1,18 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
+import { readConfig } from "../lib/config.js";
 import {
-  KEBAB_CASE_RE,
   PLUGIN_TEMPLATES,
+  pluginNameError,
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
-import { copyTemplateDir, readJson, writeJson } from "../lib/fsutils.js";
 import {
   findMarketplaceRoot,
   pluginRootDir,
   readMarketplace,
   writeMarketplace,
 } from "../lib/marketplace.js";
+import { pluginTemplateVars, scaffoldPlugin } from "../lib/scaffold.js";
 import {
   isRemoteSpec,
   resolveRemoteSource,
@@ -33,13 +34,11 @@ export interface AddOptions {
   ref?: string;
   /** Commit SHA (40 hex) to pin the remote source to (reference mode). */
   sha?: string;
-}
-
-function titleCase(kebab: string): string {
-  return kebab
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+  /**
+   * Portable built-in templates (skill, mcp) also get an Agent Plugins root
+   * plugin.json. Default true; `--no-portable` sets false.
+   */
+  portable?: boolean;
 }
 
 export async function addPlugin(
@@ -81,21 +80,20 @@ export async function addPlugin(
     const answer = await p.text({
       message: "Plugin name (kebab-case)",
       placeholder: "my-plugin",
-      validate: (v) =>
-        KEBAB_CASE_RE.test(v)
-          ? undefined
-          : "Must be kebab-case (lowercase, digits, hyphens)",
+      validate: (v) => pluginNameError(v),
     });
     if (p.isCancel(answer)) return cancel();
     name = answer;
   }
-  if (!KEBAB_CASE_RE.test(name)) {
-    p.log.error(`Plugin name "${name}" must be kebab-case.`);
+  const nameError = pluginNameError(name);
+  if (nameError) {
+    p.log.error(`Plugin name ${nameError}.`);
     process.exitCode = 1;
     return;
   }
 
   const mp = readMarketplace(root);
+  const config = readConfig(root, mp);
   if (mp.plugins.some((e) => e.name === name)) {
     p.log.error(`A plugin named "${name}" already exists in the catalog.`);
     process.exitCode = 1;
@@ -138,24 +136,23 @@ export async function addPlugin(
       `Registered ${indigo(name)} as a remote plugin (${remote.label}) in marketplace.json — nothing was cloned.`,
     );
     p.log.info(
-      `Claude Code fetches it from the source at install time:\n  claude\n  /plugin marketplace add ${root}\n  /plugin install ${name}@${mp.name}\n(pass --vendor to clone it into ${mp.metadata?.pluginRoot ?? "./plugins"} instead)`,
+      `Claude Code fetches it from the source at install time:\n  claude\n  /plugin marketplace add ${root}\n  /plugin install ${name}@${mp.name}\n(pass --vendor to clone it into ${config.pluginRoot} instead)`,
     );
     return;
   }
 
-  const destDir = path.join(pluginRootDir(root, mp), name);
+  const destDir = path.join(pluginRootDir(root, config), name);
   if (fs.existsSync(destDir)) {
     p.log.error(`Directory already exists: ${destDir}`);
     process.exitCode = 1;
     return;
   }
 
-  const vars = {
-    pluginName: name,
-    pluginTitle: titleCase(name),
+  const vars = pluginTemplateVars(
+    name,
     description,
-    authorName: mp.owner?.name ?? "Unknown",
-  };
+    mp.owner?.name ?? "Unknown",
+  );
 
   let resolved: ReturnType<typeof resolveTemplate>;
   try {
@@ -165,31 +162,31 @@ export async function addPlugin(
     process.exitCode = 1;
     return;
   }
+
+  // Write every file and read the manifest back BEFORE touching the catalog:
+  // on any failure the new directory is removed, so the marketplace is never
+  // left with an entry pointing at a broken plugin.
   try {
-    copyTemplateDir(resolved.dir, destDir, vars);
+    scaffoldPlugin(resolved, destDir, vars, {
+      overrideDescription: Boolean(opts.description),
+      portable: opts.portable,
+    });
+  } catch (err) {
+    fs.rmSync(destDir, { recursive: true, force: true });
+    p.log.error(
+      `Could not scaffold "${name}" from ${resolved.label}: ${(err as Error).message}`,
+    );
+    process.exitCode = 1;
+    return;
   } finally {
     if (resolved.cleanup)
       fs.rmSync(resolved.cleanup, { recursive: true, force: true });
   }
-
-  // Remote/local templates may ship a plain plugin.json (not .tpl): force the
-  // chosen identity so the manifest matches the catalog entry.
-  const manifestPath = path.join(destDir, ".claude-plugin", "plugin.json");
-  if (!resolved.builtin && fs.existsSync(manifestPath)) {
-    try {
-      const manifest = readJson<Record<string, unknown>>(manifestPath);
-      manifest.name = name;
-      if (opts.description) manifest.description = description;
-      writeJson(manifestPath, manifest);
-    } catch {
-      p.log.warn("Template plugin.json could not be parsed; left as-is.");
-    }
-  }
   const template = resolved.label;
 
-  // Register in the catalog with a marketplace-root-relative source. This is the
-  // only string form the official schema accepts (it must match `^\./`); a bare
-  // directory name fails `claude plugin validate` even when pluginRoot is set.
+  // Register in the catalog with a marketplace-root-relative source: `./`
+  // paths are the only form every client resolves the same way (Copilot
+  // prefixes pluginRoot to all sources).
   const source = `./${path.relative(root, destDir).split(path.sep).join("/")}`;
   mp.plugins.push({ name, source, description, version: "0.1.0" });
   writeMarketplace(root, mp);

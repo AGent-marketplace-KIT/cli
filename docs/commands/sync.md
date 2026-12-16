@@ -25,7 +25,13 @@ Scanning every directory under `pluginRoot` that has a
   that drifted from the manifest into the catalog;
 * **flags orphans** — catalog entries whose local source directory no longer
   exists (remote `github` / `url` / `git-subdir` sources are left untouched);
-* **sorts** plugins by name and writes `marketplace.json`;
+* **keeps the catalog order** — new plugins are appended at the end (Codex and
+  Copilot display the list as is) — and writes `marketplace.json` only when it
+  changes;
+* **reports** plugins whose `plugin.json` cannot be read (path, line, column),
+  skips them and processes the others (exit code 1);
+* **refreshes** an existing Agent Plugins root `plugin.json` from
+  `.claude-plugin/plugin.json` (it never creates one);
 * **refreshes** any already-built Codex/Cursor registries;
 * **regenerates** the plugin table in `README.md` and the plugin list in
   `AGENTS.md`, between the `<!-- agmk:plugins:start -->` /

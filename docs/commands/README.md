@@ -14,7 +14,8 @@ below documents arguments, options, behavior, and exit codes.
 | [`agmk build`](build.md) | Generate the Codex and Cursor registries from the catalog. |
 | [`agmk sync`](sync.md) | Reconcile `marketplace.json` and the docs with the plugins on disk. |
 | [`agmk bump [plugin] [level]`](bump.md) | Bump a plugin's version (conventional-commit aware) and sync everything. |
-| [`agmk validate`](validate.md) | Validate the catalog (local checks + official `claude plugin validate`). |
+| [`agmk validate`](validate.md) | Validate the catalog (offline checks + official `claude plugin validate`). |
+| [`agmk repair`](repair.md) | Detect and fix known problems with deterministic rules (R01–R17). |
 | [`agmk list`](list.md) | List the available plugin templates. |
 
 ## Global options

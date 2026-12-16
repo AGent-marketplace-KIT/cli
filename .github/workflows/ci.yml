@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # Weekly run on the latest client versions, to catch a client change early.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -37,3 +41,53 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Creates a marketplace with agmk (every target agent, every built-in
+  # template, trap values), installs it with the real Claude Code, GitHub
+  # Copilot and OpenAI Codex CLIs, and validates what Cursor, VS Code, Kiro and
+  # Antigravity consume (Cursor registry, Agent Plugins schemas published on
+  # agent-plugins.org, Agent Skills reference validator).
+  agent-install:
+    runs-on: ubuntu-latest
+    env:
+      # Pinned for pushes and pull requests (deterministic); latest on the
+      # weekly run.
+      CLAUDE_CODE_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '2.1.330' }}
+      COPILOT_CLI_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '1.0.114' }}
+      CODEX_CLI_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '0.171.0' }}
+      SKILLS_REF_VERSION: '0.1.1'
+      DISABLE_AUTOUPDATER: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: 'npm'
+
+      - name: Setup Python (Agent Skills reference validator)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies and build agmk
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the agent CLIs
+        run: |
+          npm install -g \
+            "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+            "@github/copilot@${COPILOT_CLI_VERSION}" \
+            "@openai/codex@${CODEX_CLI_VERSION}"
+          pip install "skills-ref==${SKILLS_REF_VERSION}"
+          claude --version
+          copilot --version
+          codex --version
+
+      - name: Create a marketplace and install it
+        run: node scripts/agent-install-check.mjs --require claude,copilot,codex,skills-ref,schemas

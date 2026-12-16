@@ -100,7 +100,7 @@ git push --follow-tags
 ```
 
 (`--follow-tags` sends annotated/lightweight tags alongside the commit, so the
-release tag lands on GitHub/GitLab too.) Your CI runs `agmk validate` and
+release tag lands on GitHub/GitLab too.) Your CI runs `agmk repair --check` and
 `agmk build --check`; consumers pick up the new version the next time they
 install or update the plugin.
 

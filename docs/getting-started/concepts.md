@@ -15,7 +15,7 @@ A marketplace is a git repository with **one source of truth**:
 my-marketplace/
 ├── .claude-plugin/
 │   └── marketplace.json      ← the canonical catalog
-├── plugins/                  ← local plugins live here (pluginRoot)
+├── plugins/                  ← local plugins live here
 │   └── tdd-coach/
 │       └── .claude-plugin/
 │           └── plugin.json   ← that plugin's manifest
@@ -66,18 +66,21 @@ template**. Any directory with a `.claude-plugin/plugin.json` (or a
 
 ## Target agents and tiers
 
-`agmk init --agents <list>` records which agents you serve. Agents fall into
-tiers by how much structure they need:
+`agmk init --agents <list>` records which agents you serve (in `agmk.json`).
+Agents fall into tiers by what the marketplace needs to serve them:
 
 | Tier | Agents | How agmk serves them |
 | :--- | :--- | :--- |
-| **1 · Native** | Claude Code, GitHub Copilot | read `marketplace.json` as-is — nothing to generate |
-| **2 · Generated** | OpenAI Codex, Cursor | `agmk build` writes a committed registry derived from the catalog |
-| **3 · Transform** | Gemini, OpenCode, Kiro | recorded as intent; artifact generation is planned, not yet buildable |
+| **1 · Native** | Claude Code, GitHub Copilot CLI, OpenAI Codex CLI | read `marketplace.json` as is — nothing to generate |
+| **2 · Generated registry** | Cursor | `agmk build` writes a committed registry derived from the catalog |
+| **3 · Portable plugins** | VS Code, Kiro, Antigravity CLI | install plugins that follow the Agent Plugins standard (root `plugin.json`) |
+| **4 · Intent only** | OpenCode, Windsurf | recorded and documented, nothing generated yet |
 
-The default is `claude-code,copilot` (both tier 1). Tier-2 targets need one
+The default is `claude-code,copilot` (both tier 1). Cursor needs one
 `agmk build`; after that `add` / `bump` / `sync` keep the registry fresh
-automatically. See [Target agents](../reference/target-agents.md).
+automatically. Codex is native, but `agmk build --target codex` also lists the
+catalog's `github` sources, which Codex ignores otherwise. See
+[Target agents](../reference/target-agents.md).
 
 ## The lifecycle commands, at a glance
 
@@ -89,12 +92,15 @@ init ──► add ──► (build) ──► validate ──► git push
 
 * **`init`** scaffolds the repository.
 * **`add`** registers a plugin (local or remote).
-* **`build`** generates tier-2 registries (Codex/Cursor).
+* **`build`** generates the registries of Cursor (and Codex, for `github`
+  sources).
 * **`sync`** reconciles the catalog with what is on disk and refreshes generated
   docs/registries.
 * **`bump`** versions a local plugin from its commits and updates everything
   downstream.
 * **`validate`** gates the catalog for CI.
+* **`repair`** detects and fixes known problems (`--apply`), and is the CI gate
+  of generated marketplaces (`--check`).
 * **`list`** shows the built-in templates.
 
 Every command has its own page in the [Command reference](../commands/README.md).

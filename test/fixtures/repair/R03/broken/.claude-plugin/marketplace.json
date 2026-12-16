@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "fx",
+  "owner": {
+    "name": "Fixture"
+  },
+  "metadata": {
+    "version": "1.0.0",
+    "targets": [
+      "claude-code",
+      "copilot"
+    ]
+  },
+  "plugins": [
+    {
+      "name": "x",
+      "source": "./plugins/x"
+    }
+  ]
+}

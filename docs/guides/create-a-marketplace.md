@@ -55,8 +55,15 @@ my-marketplace/
 ```
 
 `git init` runs automatically (unless the folder is already inside a repo). The
-catalog starts with `metadata.version: "1.0.0"`, `pluginRoot: "./plugins"`, and
-the `targets` you selected.
+catalog starts with `metadata.version: "1.0.0"` and the `targets` you selected.
+Local plugins live under `./plugins` by default; `init` does not write
+`metadata.pluginRoot`, because Copilot prefixes it to every `./plugins/<name>`
+source and then cannot find the plugins.
+
+`init` refuses to run over an existing marketplace. Pass `--force` to re-run it:
+the catalog keeps its plugin entries, and your `README.md`, `AGENTS.md`, CI file
+and `examples/team-settings.json` are never overwritten. See
+[`agmk init`](../commands/init.md#existing-marketplace).
 
 ## Choosing target agents
 
@@ -67,12 +74,16 @@ The `--agents` flag records who you serve and adapts the scaffold. Default:
 agmk init my-marketplace --agents claude-code,copilot,codex,cursor
 ```
 
-* **claude-code, copilot** are *native* (tier 1) — nothing to generate.
-* **codex, cursor** are *generated* (tier 2) — they need `agmk build` once
-  (see [Add a local plugin](add-a-local-plugin.md#tier-2-agents-run-agmk-build)).
+* **claude-code, copilot, codex** are *native* (tier 1) — nothing to generate
+  (Codex: `agmk build --target codex` adds the remote GitHub plugins).
+* **cursor** is *generated* (tier 2) — it needs `agmk build` once
+  (see [Add a local plugin](add-a-local-plugin.md#registry-agents-run-agmk-build)).
+* **vscode, kiro, antigravity** install *portable plugins* (tier 3) — see
+  [Portable plugins](portable-plugins.md).
+* **opencode, windsurf** are recorded as intent only (tier 4).
 
-You can change targets later by editing `metadata.targets` in the catalog (then
-run `agmk sync` / `agmk build`).
+Targets are stored in [`agmk.json`](../reference/agmk-json.md). Change them
+there later (then run `agmk sync` / `agmk build`).
 
 ## Choosing CI
 
@@ -80,14 +91,30 @@ run `agmk sync` / `agmk build`).
 * `--ci gitlab` → `.gitlab-ci.yml` (GitLab CI)
 * `--ci none` → no CI file
 
-Both workflows run `agmk validate` and, when you have tier-2 targets,
-`agmk build --check` to fail the pipeline if a generated registry drifts.
+Both workflows run `agmk repair --check` (everything `agmk validate` checks)
+and `agmk build --check` to fail the pipeline if a generated registry drifts.
+They call the CLI pinned to the version that generated them
+(`npx --yes @agmkit/cli@<version>`).
 
 ## Reserved names
 
-Claude Code blocks a handful of names for third-party marketplaces. `init` and
-`validate` reject them: `claude-code-marketplace`, `claude-code-plugins`,
-`claude-plugins-official`, `anthropic-marketplace`, `anthropic-plugins`.
+Claude Code reserves names for official, community and internal marketplaces.
+`init` and `validate` reject them, and their variants (any case, a trailing
+period, any symbol but `_` in place of a `-`: `claude.code.plugins` is
+`claude-code-plugins`):
+
+* official: `claude-code-marketplace`, `claude-code-plugins`,
+  `claude-plugins-official`, `anthropic-marketplace`, `anthropic-plugins`,
+  `agent-skills`, `anthropic-agent-skills`, `life-sciences`,
+  `knowledge-work-plugins`, `claude-for-legal`, `claude-for-financial-services`,
+  `financial-services-plugins`, `first-party-plugins`, `claude-tag-plugins`;
+* community: `claude-community`, `claude-plugins-community`, `healthcare`;
+* plugin directory: `anthropic-plugin-directory`, `claude-plugin-directory`;
+* internal: `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`;
+* package managers: `npm`, `pip`, `uv`, `cargo`, `github`, `gh`;
+* any name starting with `claudeai-`.
+
+Plugin and marketplace names are limited to 64 characters.
 
 ## Bonus: a standalone plugin (no marketplace)
 

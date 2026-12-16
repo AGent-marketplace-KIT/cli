@@ -1,0 +1,5 @@
+jobs:
+  validate:
+    steps:
+      - run: npx --yes agmk validate
+      - run: npx agmk build --check

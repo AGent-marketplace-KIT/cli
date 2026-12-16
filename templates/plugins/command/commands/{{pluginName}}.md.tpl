@@ -1,5 +1,5 @@
 ---
-description: {{description}}
+description: {{descriptionYaml}}
 argument-hint: [target]
 ---
 

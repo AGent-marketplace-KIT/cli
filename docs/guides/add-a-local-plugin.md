@@ -104,10 +104,11 @@ agmk sync
 tables in `README.md` and `AGENTS.md`. (`add` already ran a sync for you; you run
 it again whenever you hand-edit a manifest.)
 
-## Tier-2 agents: run `agmk build`
+## Registry agents: run `agmk build`
 
-If your marketplace targets **Codex** or **Cursor**, generate their registries
-once so the new plugin is installable there too:
+If your marketplace targets **Cursor** (or **Codex**, whose registry also lists
+your remote GitHub plugins), generate their registries once so the new plugin is
+installable there too:
 
 ```bash
 agmk build
@@ -117,7 +118,11 @@ This writes the Codex registry (`.agents/plugins/marketplace.json` + per-plugin
 `.codex-plugin/plugin.json`) and/or the Cursor registry
 (`.cursor-plugin/marketplace.json` + per-plugin `.cursor-plugin/plugin.json`).
 After the first build, `add` / `bump` / `sync` refresh them automatically. Native
-agents (Claude Code, Copilot) need no build.
+agents (Claude Code, Copilot, Codex) need no build.
+
+The `skill` and `mcp` templates are also **portable**: they get an Agent Plugins
+root `plugin.json` (and `mcp.json`), installable from VS Code, Kiro or
+Antigravity — see [Portable plugins](portable-plugins.md).
 
 ## Validate and test locally
 

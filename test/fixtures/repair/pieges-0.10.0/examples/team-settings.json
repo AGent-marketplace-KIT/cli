@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "pieges": {
+      "source": {
+        "source": "url",
+        "url": "https://gitlab.example.com/team/pieges.git"
+      }
+    }
+  }
+}

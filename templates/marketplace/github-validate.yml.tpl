@@ -9,11 +9,11 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
-      - name: Validate catalog
-        run: npx --yes agmk validate
+          node-version: 24
+      - name: Check the marketplace (validate + repair rules)
+        run: npx --yes @agmkit/cli@{{agmkVersion}} repair --check
       - name: Check tier-2 artifacts are fresh
-        run: npx --yes agmk build --check
+        run: npx --yes @agmkit/cli@{{agmkVersion}} build --check

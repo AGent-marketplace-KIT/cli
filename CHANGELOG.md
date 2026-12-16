@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.11.0 — 2026-11-22
+
+### Migration
+After the update, run `npx @agmkit/cli@0.11.0 repair --apply` in your marketplace, then review the diff (`git diff`) before committing. It fixes what agmk ≤ 0.10.0 generated wrong — invalid `plugin.json` and frontmatters, non-executable hook scripts, `npx agmk` in CI, `metadata.pluginRoot`/`metadata.targets`, `"source": "url"` team settings — and regenerates stale registries.
+
+### Added
+- **`agmk repair`** — detects and fixes the known problems of a marketplace with 17 deterministic rules (R01–R17: no network, no LLM; same input, same output; a second run changes nothing). `agmk repair` prints the diagnosis and the plan and writes nothing; `--apply` writes the safe corrections, then re-runs the detection (exit 0 when nothing remains, 1 when problems remain, 2 if a safe correction did not hold); `--check` is the CI mode (everything `agmk validate` checks, including `claude plugin validate`). `--json` gives a machine report, `--only`/`--skip` restrict the rules, `--unsafe` allows the corrections to confirm (removing an orphan entry, renaming a skill), `--spec 1.0.0` generates the Agent Plugins files of portable plugins. `--apply` refuses a modified git tree (or a directory outside git) unless `--force`; outside git, the changed files are first copied to `.agmk/backup/<timestamp>/`. Writes are atomic, once per file, only when the content changes, keeping each JSON file's indentation and key order.
+- `agmk validate` now reports the detections of every repair rule too (nothing is corrected), with the command that fixes each one.
+- The generated CI runs `agmk repair --check` instead of `agmk validate`; the generated README and `AGENTS.md` mention `agmk repair`.
+- **`agmk.json`** at the marketplace root holds agmk's own settings, `pluginRoot` and `targets`, out of the catalog that clients validate (`claude plugin validate --strict` rejected `metadata.targets`, so `agmk validate --strict` always failed). Each key is read from `agmk.json` first, then from its pre-0.11 location (`metadata.pluginRoot`, `metadata.targets`), then defaults; agmk only writes `agmk.json`. `agmk validate` points at the legacy location and the command to fix it.
+- **Full list of reserved marketplace names** (30 names, the `claudeai-` prefix, and variants: case, trailing period, any symbol but `_` in place of `-`, so `claude.code.plugins` or `GitHub` are refused). Plugin and marketplace names are limited to 64 characters.
+- **Email validation** (B12): `init --email`, the interactive prompt and `agmk validate` (error) apply the rule Copilot uses for `owner.email`; it rejects the whole marketplace otherwise. A plugin's `author.email` gets a warning.
+
+- **Agent tiers updated.** Codex moves to tier 1 (it reads `.claude-plugin/marketplace.json`; install with `codex plugin marketplace add`). Cursor stays tier 2 (Team Marketplace or `~/.cursor/plugins/local`, registry from `agmk build`). New tier 3 for Agent Plugins clients — `vscode`, `kiro`, `antigravity` — which install portable plugins. OpenCode and Windsurf are tier 4 (intent only). `gemini` is a deprecated alias of `antigravity` (Gemini CLI no longer responds for personal accounts since 2026-06-18).
+
+- **Portable plugins (Agent Plugins 1.0.0).** The `skill` and `mcp` templates now also produce a root `plugin.json` (and, for `mcp`, an `mcp.json`) following the [Agent Plugins](https://github.com/agentplugins/agent-plugins-spec) standard, read by Copilot, Cursor, Codex, VS Code, Kiro and Antigravity, next to the Claude Code files. `command`, `agent` and `hook` plugins get none (Copilot would drop their components). `.claude-plugin/plugin.json` stays the source of truth: `sync` and `bump` refresh an existing root manifest, never create one. `--no-portable` (on `add` and `init --plugin`) opts out. Templates may ship only an Agent Plugins `plugin.json`; the Claude manifest is generated from it, and `sync` picks up such plugins.
+- **Offline validation** in `agmk validate`, with the Agent Plugins 1.0.0 schemas embedded in the package (Apache-2.0, see `schemas/agent-plugins/NOTICE`; never downloaded): root `plugin.json` and `mcp.json` against the schemas and their versions, portability, strict-YAML frontmatters, Agent Skills rules (`name` = directory, `description` ≤ 1 024 characters) and executable hook scripts (on disk and in the git index). `claude plugin validate` now also runs on each local plugin.
+- **Agent Plugins and Agent Skills conformance** (audit against [agent-plugins.org](https://agent-plugins.org/)): `validate` and `repair` also check the `mcp.json` rules the schema cannot express (one-token `command`, bare or `./`; paths that stay in their root; absolute URLs without user information or fragment, https outside loopback hosts; valid HTTP header fields with unique names; no credentials in `headers` or `env`; `sse` reported as optional), extension namespaces (a non-object value is fatal, non-reverse-domain keys warn), `skills`/`mcp.json` of the wrong kind and files resolving outside the plugin root (stdio `command` and `cwd` included), and skills against the Agent Skills specification (name format; in portable plugins, only the Agent Skills fields and their types). `repair --apply` generates `mcp.json` for a portable plugin whose MCP servers are only in `.mcp.json`, and `validate` reports an `mcp.json` that drifted from `.mcp.json`. The `.mcp.json` → `mcp.json` conversion refuses whatever would produce an invalid or unsafe file, and accepts every IPv4 loopback address. A custom `skills` path makes a plugin non-portable. agmk implements the published Agent Plugins 1.0.0 only: another `$schema` version is reported, and `repair` realigns an `mcp.json` on 1.0.0 only when its content is valid 1.0.0 (nothing from the 1.1.0 working draft is generated).
+- **CI install check**: a new job creates a marketplace with agmk and installs it with the real Claude Code, GitHub Copilot and OpenAI Codex CLIs (pinned versions on pushes and pull requests, latest versions weekly); for Cursor, VS Code, Kiro and Antigravity it validates the Cursor registry, the portable plugins against the schemas published on agent-plugins.org (which must match the embedded copies) and the skills with the Agent Skills reference validator.
+- New runtime dependencies: `ajv` and `yaml`.
+- Documentation: new pages for [`agmk repair`](docs/commands/repair.md), [`agmk.json`](docs/reference/agmk-json.md), [portable plugins](docs/guides/portable-plugins.md) and [upgrading with `agmk repair`](docs/guides/upgrade-with-repair.md); the agent tables (README, `docs/reference/target-agents.md`, `docs/getting-started/concepts.md`) follow the new tiers.
+
+### Changed
+- **`agmk build` now builds from the catalog, not from the folders on disk** (B7). The Codex registry lists every catalog entry in catalog order — remote `github` sources are converted to `url` sources Codex supports, `url`/`git-subdir`/`npm` are kept — so Codex, which reads `.agents/plugins/marketplace.json` first, no longer loses the remote plugins. The Cursor registry lists the local plugins and names, on every build, each remote entry it leaves out. A plugin folder that is not in the catalog is no longer built (`sync` adds it).
+- **Filtered manifest mirrors** (B9, B14). `.cursor-plugin/plugin.json` and `.codex-plugin/plugin.json` keep only the fields each client knows (no more `userConfig`, `lspServers`, `channels`…). The Cursor mirror points at `.mcp.json` when the plugin has no `mcp.json`; the Codex mirror points at `skills/` and `.mcp.json`. Plugins with an Agent Plugins root `plugin.json` get no Codex mirror (an existing one is kept and reported as no longer needed).
+- **Hooks and Cursor** (B10): a plugin with Claude-format hooks is reported on every Cursor build (different events and structure; not translated).
+- `init` no longer says that artifact generation is not implemented: it lists the targets `agmk build` generates a registry for.
+- **Migration:** after upgrading, `agmk build --check` reports the registries built by 0.10 as stale (remote entries added, mirror fields filtered). This is expected: run `agmk build` (or `agmk repair --apply`) and commit the result.
+- `init` writes the marketplace description at the root of the catalog (`description`, where Claude Code reads it) and no longer writes `metadata.targets`; `metadata.description` is still read as a fallback.
+- `sync` no longer sorts the catalog: the existing order is kept (Codex and Copilot display it as is) and new plugins are appended at the end.
+- `sync`, `build` and `bump` only write the files whose content changes.
+
+### Fixed
+- **B11 — One invalid `plugin.json` crashed `sync`, `build` and `bump`** with a stack trace. The broken plugin is now reported with its path, line and column, skipped, and the others are processed; the command exits with code 1.
+- Invalid JSON in the catalog (or `agmk.json`) is reported in every command with its path, line and column instead of a raw `SyntaxError`.
+- **B13 —** an `ssh://user@host:port/…` remote no longer copies the SSH port into the generated https URL.
+- **`bump --tag` only commits the files it changed** (manifest, plugin changelog, catalog, README, `AGENTS.md`, regenerated registries) instead of `git add -A`.
+
+## 0.10.1 — 2026-11-22
+
+Hotfix: every file generated by `agmk init` and `agmk add` is now valid and installable, whatever the values typed by the user.
+
+### Fixed
+- **B1 — Generated CI called a package that does not exist.** The GitHub Actions and GitLab CI templates ran `npx --yes agmk …`; `agmk` is not on npm (404), so every generated pipeline failed. They now run `npx --yes @agmkit/cli@<exact version> …`, pinned to the version that generated them. GitHub Actions moves to `actions/checkout@v7`, `actions/setup-node@v7` and Node 24.
+- **B2 — `metadata.pluginRoot` broke installs in Copilot.** Copilot prefixes `pluginRoot` to every source, so `./plugins/x` became `plugins/plugins/x`. `init` no longer writes it (`./plugins` stays the default). `agmk validate` warns when the key is present and every source starts with `./`.
+- **B3 — Invalid JSON when a value contained `"` or `\`.** Plugin manifests were rendered from text templates without escaping; a description such as `X: "q" \` produced five invalid `plugin.json` files and `sync` then crashed after the catalog entry had been added. The built-in manifests are now built as objects and written with `JSON.stringify`. `agmk add` writes every file and reads the manifest back **before** registering the plugin; on failure it removes the new directory and exits with an error.
+- **B4 — Invalid YAML frontmatters.** Skill, agent and command descriptions are now written as quoted scalars (`description: "…"`), so `: `, `"`, `\` or `#` no longer break the frontmatter (Claude loaded such a skill without any metadata). The authoring hint that was appended to skill and agent descriptions moved to an HTML comment at the top of the body, so it no longer ships to production.
+- **B5 — The hook script was not executable.** The hook template is now `100755` in git, and every scaffolded `*.sh` is `chmod 755` (covers npm tarballs and Windows checkouts that lose the bit). Before, the hook failed with `Permission denied` (exit 126) on every Write/Edit.
+- **B6 — `agmk init` overwrote an existing marketplace.** `init` now refuses to run where `.claude-plugin/marketplace.json` exists (exit code 1). The new `--force` option rewrites the catalog header and **keeps its plugin entries**; even then `README.md`, `AGENTS.md`, `examples/team-settings.json`, `.github/workflows/validate.yml` and `.gitlab-ci.yml` are never overwritten (they are skipped and listed), and an existing `.gitignore` only gets its missing lines.
+- **B15 — Wrong team-settings block outside GitHub.** For Claude Code a `url` marketplace source is a direct link to a `marketplace.json` file; a repository is a `git` source. Non-GitHub forges (and the no-remote placeholder) now get `{"source": "git", "url": "…"}`.
+
+### Migration (marketplaces created with 0.10.0 or earlier)
+- In your CI, replace `npx --yes agmk` with `npx --yes @agmkit/cli@0.10.1`.
+- Remove `metadata.pluginRoot` from `.claude-plugin/marketplace.json` if all your sources start with `./` (otherwise Copilot cannot find the plugins).
+- On a forge other than GitHub, replace `"source": "url"` with `"source": "git"` in the team-settings block (`examples/team-settings.json`, `.claude/settings.json`, `.github/copilot/settings.json`, README).
+- Plugins scaffolded with a description or owner containing `"` or `\` have an invalid `plugin.json` and frontmatter: fix them by hand (`agmk repair` will automate this in 0.11.0).
+
+### Internal
+- New end-to-end non-regression test (`src/e2e/generated-output.test.ts`): a marketplace generated with "trap" values and one plugin per built-in template must contain only parseable JSON and strict-YAML frontmatters, and pass `claude plugin validate` on the root and every plugin when the `claude` CLI is installed.
+- `vitest.config.ts` restricts tests to `src/**/*.test.ts`. `yaml` added as a dev dependency.
+
 ## 0.10.0 — 2026-07-19
 
 ### Changed

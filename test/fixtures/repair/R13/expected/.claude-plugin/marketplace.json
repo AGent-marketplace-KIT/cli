@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "fx",
+  "owner": {
+    "name": "Fixture"
+  },
+  "plugins": [
+    {
+      "name": "p",
+      "source": "./plugins/p",
+      "version": "1.0.0"
+    },
+    {
+      "name": "q",
+      "source": "./plugins/q",
+      "version": "1.1.0"
+    },
+    {
+      "name": "r",
+      "source": "./plugins/r"
+    }
+  ]
+}

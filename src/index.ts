@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
+import * as p from "@clack/prompts";
 import { Command } from "commander";
 import { addPlugin } from "./commands/add.js";
 import { buildCommand } from "./commands/build.js";
 import { bumpCommand } from "./commands/bump.js";
 import { initCommand } from "./commands/init.js";
 import { listCommand } from "./commands/list.js";
+import { repairCommand } from "./commands/repair.js";
 import { syncCommand } from "./commands/sync.js";
 import { validateCommand } from "./commands/validate.js";
+import { UserError } from "./lib/fsutils.js";
 import { logo } from "./lib/theme.js";
 
 const { version } = JSON.parse(
@@ -18,7 +21,7 @@ const program = new Command();
 program
   .name("agmk")
   .description(
-    "Scaffold and manage plugin marketplaces for Claude Code and GitHub Copilot, distributed via any Git host.",
+    "Scaffold, manage and repair plugin marketplaces for AI coding agents (Claude Code, GitHub Copilot, OpenAI Codex, Cursor, and Agent Plugins clients), distributed via any Git host.",
   )
   .version(version)
   // Brand the top of `--help` / bare invocation with the monolith logo.
@@ -44,13 +47,21 @@ program
   .option("--ci <ci>", "CI workflow: github | gitlab | none")
   .option(
     "--agents <list>",
-    "comma-separated target agents (e.g. claude-code,copilot,codex)",
+    "comma-separated target agents: claude-code, copilot, codex, cursor, vscode, kiro, antigravity, opencode, windsurf",
   )
   .option(
     "--plugin [template]",
     "scaffold a standalone plugin (skill|command|agent|hook|mcp, or a template spec) in [dir] instead of a marketplace",
   )
   .option("-y, --yes", "non-interactive, accept defaults")
+  .option(
+    "--no-portable",
+    "with --plugin skill|mcp: do not write the Agent Plugins root plugin.json",
+  )
+  .option(
+    "--force",
+    "re-run init over an existing marketplace (keeps plugin entries; never overwrites README.md, AGENTS.md, CI or other existing files)",
+  )
   .action(async (dir, opts) => {
     await initCommand(dir, opts);
   });
@@ -75,6 +86,10 @@ program
     "--sha <sha>",
     "commit hash (40 hex) to pin a referenced remote source to",
   )
+  .option(
+    "--no-portable",
+    "for the skill and mcp templates: do not write the Agent Plugins root plugin.json (and mcp.json)",
+  )
   .action(async (template, name, opts) => {
     await addPlugin(process.cwd(), template, name, {
       description: opts.description,
@@ -82,6 +97,7 @@ program
       vendor: opts.vendor,
       ref: opts.ref,
       sha: opts.sha,
+      portable: opts.portable,
     });
   });
 
@@ -100,6 +116,32 @@ program
   .option("--strict", "treat warnings as errors in the official validator")
   .action(async (opts) => {
     await validateCommand(process.cwd(), { strict: opts.strict });
+  });
+
+program
+  .command("repair")
+  .description(
+    "Detect and fix known marketplace problems with deterministic rules (no network)",
+  )
+  .option("--apply", "write the safe corrections, then re-run the detection")
+  .option(
+    "--check",
+    "CI mode: full detection, including `claude plugin validate`; writes nothing",
+  )
+  .option("--json", "machine-readable report")
+  .option("--only <rules>", "comma-separated rule ids to run (e.g. R04,R06)")
+  .option("--skip <rules>", "comma-separated rule ids to skip (e.g. R14)")
+  .option("--unsafe", "also apply the corrections to confirm (R09, R11)")
+  .option(
+    "--spec <version>",
+    "generate Agent Plugins manifests for portable plugins (R14); 1.0.0",
+  )
+  .option(
+    "--force",
+    "allow --apply on a modified git tree, or outside git (changed files are backed up to .agmk/backup/)",
+  )
+  .action(async (opts) => {
+    await repairCommand(process.cwd(), opts);
   });
 
 program
@@ -127,11 +169,11 @@ program
 program
   .command("build")
   .description(
-    "Generate tier-2 agent artifacts (codex, cursor) from the catalog",
+    "Generate the registries of agents that need one (codex, cursor) from the catalog",
   )
   .option(
     "--target <list>",
-    "comma-separated tier-2 targets (default: those in metadata.targets)",
+    "comma-separated targets to build: codex, cursor (default: those listed in agmk.json)",
   )
   .option(
     "--check",
@@ -152,6 +194,9 @@ program
   });
 
 program.parseAsync().catch((err) => {
-  console.error(err);
+  // Expected failures (invalid JSON with its position, bad config…) are shown
+  // as a plain message; anything else is a bug and keeps its stack trace.
+  if (err instanceof UserError) p.log.error(err.message);
+  else console.error(err);
   process.exit(1);
 });

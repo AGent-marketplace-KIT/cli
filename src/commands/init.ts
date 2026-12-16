@@ -9,17 +9,21 @@ import {
   renderAgentsMd,
   renderInstallSections,
   renderTeamSections,
+  TIER_LABELS,
 } from "../lib/agents.js";
+import { isBuildable } from "../lib/build-targets.js";
+import { readConfig, readConfigFile, writeConfig } from "../lib/config.js";
 import {
   DEFAULT_PLUGIN_ROOT,
-  KEBAB_CASE_RE,
+  isValidEmail,
   MARKETPLACE_SCHEMA_URL,
+  marketplaceNameError,
   PLUGIN_TEMPLATES,
-  RESERVED_MARKETPLACE_NAMES,
+  pluginNameError,
   TEMPLATE_DESCRIPTIONS,
 } from "../lib/constants.js";
 import {
-  copyTemplateDir,
+  agmkVersion,
   readJson,
   renderTemplate,
   templatesDir,
@@ -34,7 +38,16 @@ import {
   parseRemoteUrl,
   type RemoteInfo,
 } from "../lib/git.js";
-import type { Marketplace } from "../lib/marketplace.js";
+import {
+  type Marketplace,
+  marketplacePath,
+  type PluginEntry,
+} from "../lib/marketplace.js";
+import {
+  pluginManifestPath,
+  pluginTemplateVars,
+  scaffoldPlugin,
+} from "../lib/scaffold.js";
 import { resolveTemplate } from "../lib/templates.js";
 import { banner } from "../lib/theme.js";
 import { addPlugin } from "./add.js";
@@ -49,28 +62,68 @@ export interface InitOptions {
   agents?: string;
   yes?: boolean;
   /**
+   * Re-run init in a directory that already holds a marketplace. The catalog is
+   * rewritten (its plugin entries are kept); user-owned files are never
+   * overwritten either way (see writeIfAbsent).
+   */
+  force?: boolean;
+  /**
    * Scaffold a standalone plugin (no marketplace) instead. `true` when `--plugin`
    * is passed without a value (template is then prompted / defaults to skill);
    * a string is the chosen template spec.
    */
   plugin?: string | boolean;
+  /** With --plugin: write the Agent Plugins root manifest (default true). */
+  portable?: boolean;
 }
 
-function titleCase(kebab: string): string {
-  return kebab
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+/** Lines every generated .gitignore contains. */
+const GITIGNORE_LINES = ["node_modules/", ".DS_Store", "*.log"];
+
+/**
+ * Write `content` unless the file exists, recording skipped paths. Used for the
+ * files `init` creates but must never overwrite once they exist, because the
+ * user may have edited them: README.md, AGENTS.md, examples/team-settings.json
+ * and the CI file.
+ */
+function writeIfAbsent(
+  root: string,
+  relPath: string,
+  content: string,
+  skipped: string[],
+): void {
+  const abs = path.join(root, relPath);
+  if (fs.existsSync(abs)) {
+    skipped.push(relPath);
+    return;
+  }
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+}
+
+/** Create .gitignore, or append only the lines an existing one is missing. */
+export function mergeGitignore(file: string, lines: string[]): void {
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, [...lines, ""].join("\n"));
+    return;
+  }
+  const current = fs.readFileSync(file, "utf8");
+  const present = new Set(current.split(/\r?\n/).map((l) => l.trim()));
+  const missing = lines.filter((l) => !present.has(l));
+  if (missing.length === 0) return;
+  const sep = current === "" || current.endsWith("\n") ? "" : "\n";
+  fs.writeFileSync(file, `${current}${sep}${missing.join("\n")}\n`);
 }
 
 function validateName(name: string): string | undefined {
-  if (!KEBAB_CASE_RE.test(name)) {
-    return "Name must be kebab-case (lowercase letters, digits, hyphens)";
-  }
-  if (RESERVED_MARKETPLACE_NAMES.includes(name)) {
-    return `"${name}" is reserved by Claude Code and cannot be used`;
-  }
-  return undefined;
+  const err = marketplaceNameError(name);
+  return err ? `Name ${err}` : undefined;
+}
+
+/** Owner email: optional, but Copilot rejects the marketplace when invalid. */
+function emailError(email: string): string | undefined {
+  if (email === "" || isValidEmail(email)) return undefined;
+  return `"${email}" is not a valid email address (Copilot rejects marketplaces with an invalid owner.email)`;
 }
 
 function marketplaceTpl(file: string): string {
@@ -86,13 +139,17 @@ function addArgument(remote: RemoteInfo | undefined): string {
   return remote.isGitHub && remote.slug ? remote.slug : remote.httpsUrl;
 }
 
-/** Build the extraKnownMarketplaces source object, forge-agnostic. */
+/**
+ * Build the extraKnownMarketplaces source object, forge-agnostic. Outside
+ * github.com the repository is a `git` source: for Claude Code a `url` source
+ * is a direct link to a marketplace.json file, not a repository.
+ */
 function teamSource(remote: RemoteInfo | undefined): string {
   const source =
     remote?.isGitHub && remote.slug
       ? { source: "github", repo: remote.slug }
       : {
-          source: "url",
+          source: "git",
           url: remote?.httpsUrl ?? "https://<git-host>/<owner>/<repo>.git",
         };
   return JSON.stringify(source, null, 2)
@@ -143,17 +200,15 @@ async function initPlugin(
     const answer = await p.text({
       message: "Plugin name (kebab-case)",
       initialValue: defaultName,
-      validate: (v) =>
-        KEBAB_CASE_RE.test(v)
-          ? undefined
-          : "Must be kebab-case (lowercase, digits, hyphens)",
+      validate: (v) => pluginNameError(v),
     });
     if (p.isCancel(answer)) return cancel();
     name = answer;
   }
   name = name || defaultName;
-  if (!KEBAB_CASE_RE.test(name)) {
-    p.log.error(`Plugin name "${name}" must be kebab-case.`);
+  const pluginError = pluginNameError(name);
+  if (pluginError) {
+    p.log.error(`Plugin name ${pluginError}.`);
     process.exitCode = 1;
     return;
   }
@@ -171,7 +226,7 @@ async function initPlugin(
   description = description || `TODO: describe what ${name} does.`;
 
   // Don't clobber an existing plugin (or marketplace) in the target dir.
-  const manifestPath = path.join(targetDir, ".claude-plugin", "plugin.json");
+  const manifestPath = pluginManifestPath(targetDir);
   if (fs.existsSync(manifestPath)) {
     p.log.error(`A plugin already exists here: ${manifestPath}`);
     process.exitCode = 1;
@@ -180,14 +235,10 @@ async function initPlugin(
 
   const s = p.spinner();
   s.start("Scaffolding plugin");
+  const dirExisted = fs.existsSync(targetDir);
   fs.mkdirSync(targetDir, { recursive: true });
 
-  const vars = {
-    pluginName: name,
-    pluginTitle: titleCase(name),
-    description,
-    authorName: opts.owner || "Unknown",
-  };
+  const vars = pluginTemplateVars(name, description, opts.owner || "Unknown");
 
   let resolved: ReturnType<typeof resolveTemplate>;
   try {
@@ -199,22 +250,22 @@ async function initPlugin(
     return;
   }
   try {
-    copyTemplateDir(resolved.dir, targetDir, vars);
+    scaffoldPlugin(resolved, targetDir, vars, {
+      overrideDescription: Boolean(opts.description),
+      portable: opts.portable,
+    });
+  } catch (err) {
+    // Leave no half-written plugin behind: drop the directory we created, or
+    // just the manifest when scaffolding into a directory that already existed.
+    if (dirExisted) fs.rmSync(manifestPath, { force: true });
+    else fs.rmSync(targetDir, { recursive: true, force: true });
+    s.stop("Scaffolding failed");
+    p.log.error((err as Error).message);
+    process.exitCode = 1;
+    return;
   } finally {
     if (resolved.cleanup)
       fs.rmSync(resolved.cleanup, { recursive: true, force: true });
-  }
-
-  // Remote/local templates may ship a plain plugin.json: force the chosen name.
-  if (!resolved.builtin && fs.existsSync(manifestPath)) {
-    try {
-      const manifest = readJson<Record<string, unknown>>(manifestPath);
-      manifest.name = name;
-      if (opts.description) manifest.description = description;
-      writeJson(manifestPath, manifest);
-    } catch {
-      p.log.warn("Template plugin.json could not be parsed; left as-is.");
-    }
   }
 
   // Make it its own repo so it can be pushed and referenced remotely — but only
@@ -224,10 +275,7 @@ async function initPlugin(
   if (standalone) {
     const gitignore = path.join(targetDir, ".gitignore");
     if (!fs.existsSync(gitignore)) {
-      fs.writeFileSync(
-        gitignore,
-        ["node_modules/", ".DS_Store", "*.log", ""].join("\n"),
-      );
+      fs.writeFileSync(gitignore, [...GITIGNORE_LINES, ""].join("\n"));
     }
     if (isGitAvailable()) {
       try {
@@ -268,6 +316,30 @@ export async function initCommand(
   }
 
   p.intro(banner("agmk init"));
+
+  // Never replace an existing catalog by accident: its entries would be lost.
+  const existingCatalogPath = marketplacePath(targetDir);
+  let existingPlugins: PluginEntry[] = [];
+  let existingCatalog: Marketplace | undefined;
+  if (fs.existsSync(existingCatalogPath)) {
+    if (!opts.force) {
+      p.log.error(
+        `A marketplace already exists here: ${existingCatalogPath}\n` +
+          "Re-run with --force to rewrite its catalog header (plugin entries are kept; README.md, AGENTS.md, CI and other existing files are never overwritten).",
+      );
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const existing = readJson<Marketplace>(existingCatalogPath);
+      if (Array.isArray(existing.plugins)) existingPlugins = existing.plugins;
+      existingCatalog = existing;
+    } catch {
+      p.log.warn(
+        `${existingCatalogPath} is not valid JSON: it is replaced by a fresh catalog (--force).`,
+      );
+    }
+  }
 
   const defaultName = path
     .basename(targetDir)
@@ -315,6 +387,7 @@ export async function initCommand(
         message: "Owner email (optional)",
         defaultValue: "",
         placeholder: "team@example.com",
+        validate: (v) => emailError(v ?? ""),
       });
       if (p.isCancel(answer)) return cancel();
       email = answer;
@@ -358,7 +431,7 @@ export async function initCommand(
         message: "Target coding agents (space to toggle)",
         options: AGENT_ADAPTERS.map((a) => ({
           value: a.id,
-          label: `${a.label}${a.tier === 1 ? "" : `  (tier ${a.tier}, needs generation)`}`,
+          label: `${a.label}${a.tier === 1 ? "" : `  (tier ${a.tier}: ${TIER_LABELS[a.tier]})`}`,
         })),
         initialValues: DEFAULT_AGENTS,
         required: true,
@@ -378,11 +451,20 @@ export async function initCommand(
   }
   owner = owner || "Unknown Owner";
   ci = ci ?? "github";
+  const badEmail = email ? emailError(email) : undefined;
+  if (badEmail) {
+    p.log.error(`Owner email ${badEmail}.`);
+    process.exitCode = 1;
+    return;
+  }
 
   // Resolve target agents.
-  const { ids: agentIds, unknown } = parseAgentList(
-    agentsRaw ?? DEFAULT_AGENTS.join(","),
-  );
+  const {
+    ids: agentIds,
+    unknown,
+    deprecated,
+  } = parseAgentList(agentsRaw ?? DEFAULT_AGENTS.join(","));
+  for (const warning of deprecated) p.log.warn(warning);
   if (unknown.length > 0) {
     p.log.warn(
       `Unknown agent(s) ignored: ${unknown.join(", ")}. Known: ${AGENT_ADAPTERS.map((a) => a.id).join(", ")}.`,
@@ -402,27 +484,31 @@ export async function initCommand(
 
   fs.mkdirSync(targetDir, { recursive: true });
 
-  // 1. Catalog
+  // 1. Catalog: only fields every client knows. The description sits at the
+  //    root (where Claude Code reads it); agmk's own settings go to agmk.json.
   const marketplace: Marketplace = {
     $schema: MARKETPLACE_SCHEMA_URL,
     name,
     owner: { name: owner, ...(email ? { email } : {}) },
-    metadata: {
-      ...(description ? { description } : {}),
-      version: "1.0.0",
-      pluginRoot: DEFAULT_PLUGIN_ROOT,
-      targets,
-    },
-    plugins: [],
+    ...(description ? { description } : {}),
+    metadata: { version: "1.0.0" },
+    plugins: existingPlugins,
   };
-  writeJson(
-    path.join(targetDir, ".claude-plugin", "marketplace.json"),
-    marketplace,
-  );
+  writeJson(existingCatalogPath, marketplace);
+  // Re-running over an existing marketplace (--force) keeps its plugin root,
+  // wherever it was configured, so its plugins keep resolving.
+  const pluginRoot =
+    readConfigFile(targetDir).pluginRoot ??
+    (existingCatalog
+      ? readConfig(targetDir, existingCatalog).pluginRoot
+      : DEFAULT_PLUGIN_ROOT);
+  writeConfig(targetDir, { pluginRoot, targets });
 
   // 2. Plugin root
-  fs.mkdirSync(path.join(targetDir, "plugins"), { recursive: true });
-  fs.writeFileSync(path.join(targetDir, "plugins", ".gitkeep"), "");
+  const pluginDir = path.resolve(targetDir, pluginRoot);
+  fs.mkdirSync(pluginDir, { recursive: true });
+  const gitkeep = path.join(pluginDir, ".gitkeep");
+  if (!fs.existsSync(gitkeep)) fs.writeFileSync(gitkeep, "");
 
   // 3. README (install + team sections composed from the selected agents),
   //    AGENTS.md, and a team-settings example.
@@ -430,6 +516,7 @@ export async function initCommand(
   const mktArg = addArgument(remote);
   const teamBlock = teamSource(remote);
   const vars = {
+    agmkVersion: agmkVersion(),
     marketplaceName: name,
     description: desc,
     addArgument: mktArg,
@@ -437,41 +524,46 @@ export async function initCommand(
     installSections: renderInstallSections(targets, mktArg, name),
     teamSections: renderTeamSections(targets, teamBlock, name),
   };
-  fs.writeFileSync(
-    path.join(targetDir, "README.md"),
+  //    These files are only created, never replaced.
+  const skipped: string[] = [];
+  writeIfAbsent(
+    targetDir,
+    "README.md",
     renderTemplate(marketplaceTpl("README.md.tpl"), vars),
+    skipped,
   );
-  fs.writeFileSync(
-    path.join(targetDir, "AGENTS.md"),
+  writeIfAbsent(
+    targetDir,
+    "AGENTS.md",
     renderAgentsMd(name, desc, targets),
+    skipped,
   );
-  const exampleDir = path.join(targetDir, "examples");
-  fs.mkdirSync(exampleDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(exampleDir, "team-settings.json"),
+  writeIfAbsent(
+    targetDir,
+    "examples/team-settings.json",
     renderTemplate(marketplaceTpl("team-settings.json.tpl"), vars),
+    skipped,
   );
 
   // 4. CI
   if (ci === "github") {
-    const wfDir = path.join(targetDir, ".github", "workflows");
-    fs.mkdirSync(wfDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(wfDir, "validate.yml"),
+    writeIfAbsent(
+      targetDir,
+      ".github/workflows/validate.yml",
       renderTemplate(marketplaceTpl("github-validate.yml.tpl"), vars),
+      skipped,
     );
   } else if (ci === "gitlab") {
-    fs.writeFileSync(
-      path.join(targetDir, ".gitlab-ci.yml"),
+    writeIfAbsent(
+      targetDir,
+      ".gitlab-ci.yml",
       renderTemplate(marketplaceTpl("gitlab-ci.yml.tpl"), vars),
+      skipped,
     );
   }
 
-  // 5. .gitignore + git init
-  fs.writeFileSync(
-    path.join(targetDir, ".gitignore"),
-    ["node_modules/", ".DS_Store", "*.log", ""].join("\n"),
-  );
+  // 5. .gitignore (existing: only the missing lines are appended) + git init
+  mergeGitignore(path.join(targetDir, ".gitignore"), GITIGNORE_LINES);
   if (gitAvailable && !isGitRepo(targetDir)) {
     try {
       gitInit(targetDir);
@@ -481,6 +573,17 @@ export async function initCommand(
   }
 
   s.stop("Marketplace scaffolded");
+
+  if (existingPlugins.length > 0) {
+    p.log.info(
+      `Kept the ${existingPlugins.length} existing plugin entr${existingPlugins.length === 1 ? "y" : "ies"} of the catalog.`,
+    );
+  }
+  if (skipped.length > 0) {
+    p.log.warn(
+      `Existing file(s) left untouched (not overwritten):\n  ${skipped.join("\n  ")}`,
+    );
+  }
 
   // 6. Optional starter plugin
   if (!opts.yes) {
@@ -516,13 +619,24 @@ export async function initCommand(
     "Next steps",
   );
 
-  const needBuild = targets.filter((id) => (getAdapter(id)?.tier ?? 1) > 1);
-  if (needBuild.length > 0) {
+  const labels = (ids: string[]) =>
+    ids.map((id) => getAdapter(id)?.label ?? id).join(", ");
+  const buildable = targets.filter(isBuildable);
+  if (buildable.length > 0) {
+    p.log.info(
+      `Run \`agmk build\` to generate the registries for: ${labels(buildable)}.`,
+    );
+  }
+  const portable = targets.filter((id) => getAdapter(id)?.tier === 3);
+  if (portable.length > 0) {
+    p.log.info(
+      `${labels(portable)}: install the portable plugins (root plugin.json, Agent Plugins standard) from the client; plugins with commands, agents or hooks are not portable.`,
+    );
+  }
+  const intent = targets.filter((id) => getAdapter(id)?.tier === 4);
+  if (intent.length > 0) {
     p.log.warn(
-      `Recorded tier 2/3 target(s) in metadata.targets: ${needBuild.map((id) => getAdapter(id)?.label).join(", ")}.\n` +
-        "These are NOT installable from the Claude catalog alone — they need generated per-agent artifacts. " +
-        "agmk records the intent and documents it; artifact generation (`agmk build --target …`) is not implemented yet. " +
-        "See README install notes.",
+      `Recorded as an intent only, agmk generates nothing for them yet: ${labels(intent)}.`,
     );
   }
   p.outro("Done ✔");

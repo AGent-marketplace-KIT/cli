@@ -1,7 +1,9 @@
 ---
 name: {{pluginName}}
-description: {{description}} Use this agent when... (Claude reads this to decide when to delegate to it.)
+description: {{descriptionYaml}}
 ---
+
+<!-- Edit the description above: say WHEN to use this agent ("Use this agent when…"). Claude reads it to decide when to delegate to it. -->
 
 You are {{pluginTitle}}, a specialist subagent.
 
