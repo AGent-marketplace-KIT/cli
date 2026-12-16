@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { isGitAvailable } from "../lib/git.js";
 import { readMarketplace, writeMarketplace } from "../lib/marketplace.js";
 import { bumpCommand } from "./bump.js";
@@ -13,6 +13,7 @@ afterAll(() => {
 });
 afterEach(() => {
   process.exitCode = 0;
+  vi.unstubAllEnvs();
 });
 
 function git(cwd: string, args: string[]): string {
@@ -74,6 +75,12 @@ describe("bumpCommand", () => {
   it.skipIf(!isGitAvailable())(
     "--tag commits only the files it changed",
     async () => {
+      // `bump --tag` runs its own `git commit`, which inherits this process's
+      // environment: give it an identity, as CI runners have none configured.
+      vi.stubEnv("GIT_AUTHOR_NAME", "t");
+      vi.stubEnv("GIT_AUTHOR_EMAIL", "t@e.co");
+      vi.stubEnv("GIT_COMMITTER_NAME", "t");
+      vi.stubEnv("GIT_COMMITTER_EMAIL", "t@e.co");
       const root = newRepo();
       fs.writeFileSync(path.join(root, "notes.txt"), "work in progress\n");
       fs.writeFileSync(path.join(root, "untracked.txt"), "x\n");
